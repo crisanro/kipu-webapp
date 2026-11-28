@@ -55,7 +55,15 @@ interface ImpuestoRet {
   valorRetenido:     number;
   otroPct?:          boolean;         // "Usar otro porcentaje" (fuera del catálogo)
   motivoOverride?:   string;          // obligatorio con otroPct
+  cajasBanano?:      string;          // códigos de banano: número de cajas
+  precioCajaBanano?: number;          // códigos de banano: precio por caja
 }
+
+const DIVIDENDOS_VACIOS = { fechaPago: "", irSociedad: "", ejercicio: "" };
+
+// Ficha técnica v2.34: con estos códigos de renta el XML lleva <compraCajBanano>
+const CODIGOS_BANANO = new Set(["338", "340", "341", "342", "342A", "342B"]);
+const esBanano = (imp: ImpuestoRet) => imp.codigo === "1" && CODIGOS_BANANO.has(imp.codigoRetencion.toUpperCase());
 
 // ── Catálogos de retención ───────────────────────────────────────────────────
 // El catálogo viene del backend (lib/catalogos/retenciones.ts), versionado por
@@ -378,6 +386,8 @@ const ORIGEN_CONFIG: Record<OrigenRet, {
 };
 
 const FORMAS_PAGO_RET = [
+  // Vacía: el backend usa la del XML del sustento, la marcada al pagar la compra o 20
+  { value: "",   label: "La del documento sustento" },
   { value: "01", label: "Sin sistema financiero" },
   { value: "16", label: "Tarjeta de débito" },
   { value: "17", label: "Dinero electrónico" },
@@ -424,7 +434,9 @@ export default function NuevaRetPage() {
   const [codSustento,        setCodSustento]        = useState("01");
   const [pagoLocExt,         setPagoLocExt]         = useState("01");
   const [parteRel,           setParteRel]           = useState("NO");
-  const [formaPagoSustento, setFormaPagoSustento] = useState("01");
+  const [formaPagoSustento, setFormaPagoSustento] = useState("");   // "": la del documento
+  // Sustento 10 (dividendos): el XML lleva <dividendos> en cada retención
+  const [dividendos, setDividendos] = useState(DIVIDENDOS_VACIOS);
 
   // Estados adicionales para pago al exterior (pagoLocExt === "02")
   const [tipoRegi,           setTipoRegi]           = useState("01");
@@ -636,10 +648,10 @@ export default function NuevaRetPage() {
   const datosBorrador = useMemo(() => ({
     origenTipo, docOrigen, periodoFiscal, codSustento, pagoLocExt, parteRel, formaPagoSustento,
     tipoRegi, paisEfecPago, aplicConvDobTrib, pagExtSujRetNorLeg, pagoRegFis, tipoSujetoRetenido,
-    impuestos, camposAdicionales,
+    impuestos, camposAdicionales, dividendos,
   }), [origenTipo, docOrigen, periodoFiscal, codSustento, pagoLocExt, parteRel, formaPagoSustento,
        tipoRegi, paisEfecPago, aplicConvDobTrib, pagExtSujRetNorLeg, pagoRegFis, tipoSujetoRetenido,
-       impuestos, camposAdicionales]);
+       impuestos, camposAdicionales, dividendos]);
   const borrador = useBorrador("RET", datosBorrador, {
     vacio: !docOrigen && camposAdicionales.length === 0 && impuestos.every(i => !i.baseImponible),
     desactivado: desdeDocumento,
@@ -653,7 +665,8 @@ export default function NuevaRetPage() {
     setCodSustento(d.codSustento ?? "01");
     setPagoLocExt(d.pagoLocExt ?? "01");
     setParteRel(d.parteRel ?? "NO");
-    setFormaPagoSustento(d.formaPagoSustento ?? "01");
+    setFormaPagoSustento(d.formaPagoSustento ?? "");
+    setDividendos({ ...DIVIDENDOS_VACIOS, ...(d.dividendos ?? {}) });
     setTipoRegi(d.tipoRegi ?? "01");
     setPaisEfecPago(d.paisEfecPago ?? "");
     setAplicConvDobTrib(d.aplicConvDobTrib ?? "NO");
@@ -674,7 +687,8 @@ export default function NuevaRetPage() {
     setCodSustento("01");
     setPagoLocExt("01");
     setParteRel("NO");
-    setFormaPagoSustento("01");
+    setFormaPagoSustento("");
+    setDividendos(DIVIDENDOS_VACIOS);
     setTipoRegi("01");
     setPaisEfecPago("");
     setAplicConvDobTrib("NO");
@@ -700,6 +714,17 @@ export default function NuevaRetPage() {
       return;
     }
     if (esExterior && !paisEfecPago)    { setError("Selecciona el país del pago al exterior (en Período y sustento)."); return; }
+    const irSociedad = parseFloat(dividendos.irSociedad.replace(",", "."));
+    if (codSustento === "10" && (!dividendos.fechaPago || !(irSociedad >= 0) || !/^(19|20)\d{2}$/.test(dividendos.ejercicio))) {
+      setError("Con el sustento 10 (dividendos) completa la fecha de pago, el impuesto a la renta que pagó la sociedad y el año del ejercicio (en Período y sustento).");
+      return;
+    }
+    const sinBanano = impuestos.findIndex(i => esBanano(i)
+                                          && (!/^[1-9]\d{0,6}$/.test(i.cajasBanano ?? "") || !(i.precioCajaBanano! > 0)));
+    if (sinBanano >= 0) {
+      setError(`Escribe el número de cajas y el precio por caja de la retención ${sinBanano + 1} (banano).`);
+      return;
+    }
 
     if (enProduccion && !confirmado) { setConfirmarProduccion(true); return; }
     setConfirmarProduccion(false);
@@ -710,8 +735,11 @@ export default function NuevaRetPage() {
       periodo_fiscal:      periodoFiscal,
       cod_sustento:        codSustento,
       pago_loc_ext:        pagoLocExt,
-      forma_pago_sustento: formaPagoSustento,
+      ...(formaPagoSustento ? { forma_pago_sustento: formaPagoSustento } : {}),
       parte_rel:           parteRel,
+      ...(codSustento === "10" ? {
+        dividendos: { fecha_pago: dividendos.fechaPago, ir_sociedad: irSociedad, ejercicio_fiscal: dividendos.ejercicio },
+      } : {}),
       ...(esExterior ? {
         tipo_regi:               tipoRegi,
         pais_efec_pago:          paisEfecPago,
@@ -729,6 +757,7 @@ export default function NuevaRetPage() {
         valorRetenido:     i.valorRetenido,
         // Fuera del catálogo: el backend lo registra (retencion_overrides) con este motivo
         ...(i.otroPct && !pctEditable(i) ? { motivo_override: (i.motivoOverride ?? "").trim() } : {}),
+        ...(esBanano(i) ? { num_cajas_banano: Number(i.cajasBanano), precio_caja_banano: i.precioCajaBanano } : {}),
       })),
       campos_adicionales: camposAdicionales.filter(c => c.nombre && c.valor),
       // La liquidación es nuestra (emitida); la factura y la nota de débito, recibidas
@@ -886,6 +915,24 @@ export default function NuevaRetPage() {
             </Selector>
           </Campo>
 
+          {/* Sustento 10: el SRI pide los datos del pago de dividendos */}
+          {codSustento === "10" && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Campo etiqueta="Fecha de pago de los dividendos">
+                <Entrada type="date" value={dividendos.fechaPago}
+                         onChange={e => setDividendos({ ...dividendos, fechaPago: e.target.value })} />
+              </Campo>
+              <Campo etiqueta="Renta pagada por la sociedad" ayuda="Impuesto a la renta de esos dividendos">
+                <Entrada teclado="decimal" placeholder="0.00" value={dividendos.irSociedad}
+                         onChange={e => setDividendos({ ...dividendos, irSociedad: e.target.value.replace(/[^0-9.,]/g, "") })} />
+              </Campo>
+              <Campo etiqueta="Ejercicio de las utilidades" ayuda="Año (AAAA)">
+                <Entrada teclado="numero" placeholder="AAAA" maxLength={4} value={dividendos.ejercicio}
+                         onChange={e => setDividendos({ ...dividendos, ejercicio: e.target.value.replace(/\D/g, "") })} />
+              </Campo>
+            </div>
+          )}
+
           {/* Pago al exterior */}
           {esExterior && (
             <div className="space-y-3 border-t border-borde pt-3">
@@ -949,7 +996,7 @@ export default function NuevaRetPage() {
             <Campo etiqueta="Forma de pago del sustento">
               <Selector value={formaPagoSustento} onChange={e => setFormaPagoSustento(e.target.value)}>
                 {FORMAS_PAGO_RET.map(f => (
-                  <option key={f.value} value={f.value}>{f.value} · {f.label}</option>
+                  <option key={f.value} value={f.value}>{f.value ? `${f.value} · ${f.label}` : f.label}</option>
                 ))}
               </Selector>
             </Campo>
@@ -1038,6 +1085,19 @@ export default function NuevaRetPage() {
                                 onChange={v => editImpuesto(imp._id, "valorRetenido", v)} className={CLASE_VALOR} />
                 </Campo>
               </div>
+              {esBanano(imp) && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Campo etiqueta="Número de cajas" id={`ret-cajas-${imp._id}`}>
+                    <Entrada id={`ret-cajas-${imp._id}`} teclado="numero" maxLength={7}
+                             value={imp.cajasBanano ?? ""} placeholder="0"
+                             onChange={e => editImpuesto(imp._id, "cajasBanano", e.target.value.replace(/\D/g, ""))} />
+                  </Campo>
+                  <Campo etiqueta="Precio por caja" id={`ret-precio-caja-${imp._id}`}>
+                    <InputDecimal id={`ret-precio-caja-${imp._id}`} value={imp.precioCajaBanano ?? 0} placeholder="0.00"
+                                  onChange={v => editImpuesto(imp._id, "precioCajaBanano", v)} className={CLASE_VALOR} />
+                  </Campo>
+                </div>
+              )}
               {imp.otroPct && !pctLibre && (
                 <MotivoOtroPorcentaje id={`ret-motivo-${imp._id}`} codigo={imp.codigoRetencion}
                                       permitidos={permitidos} motivo={imp.motivoOverride ?? ""}
