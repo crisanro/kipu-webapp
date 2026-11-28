@@ -9,13 +9,20 @@
 
 import type { CapacitorConfig } from "@capacitor/cli";
 
+// Builds de prueba: KIPU_DEPURAR=1 npx cap sync → el WebView se puede inspeccionar
+// desde chrome://inspect y la consola de JS sale en Logcat, también en release.
+// Nunca en un build para las tiendas.
+const DEPURAR = process.env.KIPU_DEPURAR === "1";
+
 const config: CapacitorConfig = {
   appId:   "com.androga.kipu",     // identificador en las tiendas: no se puede cambiar después
   appName: "Kipu",
   webDir:  "out",
+  ...(DEPURAR && { loggingBehavior: "production" as const }),
   android: {
     // La app solo llama a la API por HTTPS
     allowMixedContent: false,
+    ...(DEPURAR && { webContentsDebuggingEnabled: true }),
   },
   plugins: {
     // iOS: con la app abierta, mostrar el aviso (banner, sonido y número en el ícono)

@@ -72,7 +72,13 @@ if (typeof window !== "undefined" && SITE_KEY_APP_CHECK && !ES_APP_NATIVA) {
 // App nativa: el plugin se inicia una sola vez, la primera vez que se pide un token.
 // Si el teléfono o la consola de Firebase todavía no están listos, no hay token
 // (null) y la petición sale sin él, como antes.
-let appCheckNativo: Promise<typeof import("@capacitor-firebase/app-check").FirebaseAppCheck | null> | null = null;
+// Ojo: el plugin va envuelto en { plugin }. Un plugin de Capacitor es un proxy que
+// "tiene" cualquier método, también .then(): si una promesa se resuelve con él,
+// JS lo toma por otra promesa, llama a FirebaseAppCheck.then() (no existe en el
+// nativo) y la promesa queda colgada para siempre.
+type PluginAppCheck = typeof import("@capacitor-firebase/app-check").FirebaseAppCheck;
+let avisoAppCheckNativo = false;
+let appCheckNativo: Promise<{ plugin: PluginAppCheck } | null> | null = null;
 
 function iniciarAppCheckNativo() {
   appCheckNativo ??= import("@capacitor-firebase/app-check")
@@ -81,7 +87,7 @@ function iniciarAppCheckNativo() {
         isTokenAutoRefreshEnabled: true,
         debugToken: !!process.env.NEXT_PUBLIC_APP_CHECK_DEBUG_TOKEN,
       });
-      return FirebaseAppCheck;
+      return { plugin: FirebaseAppCheck };
     })
     .catch(e => {
       console.warn("[AppCheck] no se pudo iniciar en la app", e);
@@ -96,9 +102,16 @@ export async function tokenAppCheck(): Promise<string | null> {
     // Se pide en cada petición: si la atestación se cuelga, no puede frenar la app
     const limite = new Promise<null>(resolver => setTimeout(() => resolver(null), 4000));
     const token = (async () => {
-      const plugin = await iniciarAppCheckNativo();
-      return plugin ? (await plugin.getToken({ forceRefresh: false })).token : null;
-    })().catch(() => null);
+      const nativo = await iniciarAppCheckNativo();
+      return nativo ? (await nativo.plugin.getToken({ forceRefresh: false })).token : null;
+    })().catch(e => {
+      // Una vez por sesión: sin esto, una atestación rechazada no deja rastro
+      if (!avisoAppCheckNativo) {
+        avisoAppCheckNativo = true;
+        console.warn("[AppCheck] la app no obtuvo token", e);
+      }
+      return null;
+    });
     return Promise.race([token, limite]);
   }
   if (!appCheck) return null;
