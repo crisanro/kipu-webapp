@@ -1,6 +1,6 @@
 # Pendientes
 
-Actualizado al cierre del 2026-11-26. Lo de producción se prueba con el modo sandbox, no en local.
+Actualizado al cierre del 2026-11-28. Lo de producción se prueba con el modo sandbox, no en local.
 
 ## Riesgos de infraestructura
 
@@ -24,6 +24,22 @@ Actualizado al cierre del 2026-11-26. Lo de producción se prueba con el modo sa
 - D (opcional): reporte en admin de `retencion_overrides` agrupado por código y %, contando empresas distintas (catálogo desactualizado).
 - Probar en producción con sandbox: RET con 303 y "Usar otro porcentaje" (8%) con motivo → fila en `retencion_overrides` (origen PANEL, es_sandbox true); 310 eligiendo 0; 326 obliga a elegir el %.
 - Generar el ATS de un mes con retenciones emitidas y validarlo en el DIMM del SRI (valores de IVA retenido en su campo, pagoExterior, tpIdProv 03 con tipoProv/denoProv). XSD y ejemplo oficiales en Downloads/ATS.
+
+## Revisión de los XML contra el SRI (en main desde 2026-11-28)
+
+En main y en GitHub: core b14cbe0, signer e2c5ff4, web 4f5cb4c (ATS válido contra el XSD, ATS compras, subtotales del RIDE, límites del XML antes de reservar el secuencial, RET con dividendos, banano y forma de pago del sustento).
+
+- Desplegar core, signer y web.
+- Mirar el RIDE A4 con varias tarifas (8/13/14 %, no objeto y exento por separado) y los tickets de 80 y 58 mm con dirección matriz y "Obligado".
+- Probar en sandbox:
+  - Una factura y una nota de crédito.
+  - Una RET con sustento 10 (pide fecha de pago, IR de la sociedad y ejercicio fiscal).
+  - Una RET con renta 338 o 340 (pide número de cajas y precio por caja).
+  - Una RET sin elegir forma de pago (debe salir la del documento sustento).
+  - Una compra física con el campo "Autorización".
+  - Una factura con más de 15 campos adicionales o una descripción de más de 300 caracteres: debe responder un error claro y no gastar el número.
+- Descargar el ATS de ese mes y cargarlo en el DIMM.
+- Pieza 6, RIMPE negocio popular: emitir en sandbox con la leyenda "CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE" y anotar si el SRI la acepta; con eso se arregla o se descarta.
 
 ## Encender después de medir
 
@@ -63,3 +79,5 @@ Actualizado al cierre del 2026-11-26. Lo de producción se prueba con el modo sa
 - ATS: el XSD pide `denoProv` (la ficha técnica dice "denopr"); Kipu usa el del XSD. Confirmar con un ATS real en el DIMM.
 - ATS, régimen fiscal preferente (tipoRegi 03): `denopagoRegFis` pide la denominación del régimen; Kipu no la guarda y pone el nombre del país. ¿Basta o hay que pedirla en la retención?
 - Liquidaciones de compra recibidas: ya cuentan como venta en la 102 (casillero 501) y salen del ATS de compras (decisión del 2026-11-26). Confirmar el tratamiento de su retención de IVA en el 104 (hoy solo se avisa).
+- ATS: ¿las ventas con comprobante electrónico van también en detalleVentas? La ficha es ambigua; hoy Kipu las incluye con tipoComprobante 18, agrupadas por cliente.
+- RET con dividendos (sustento 10): ¿hace falta el campo adicional "valorpagadoIRsociedaddividendos" además del bloque dividendos del XML?
