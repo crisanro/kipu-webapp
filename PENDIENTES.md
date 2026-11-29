@@ -31,15 +31,14 @@ En main y en GitHub: core b14cbe0, signer e2c5ff4, web 4f5cb4c (ATS válido cont
 
 - Desplegar core, signer y web.
 - Mirar el RIDE A4 con varias tarifas (8/13/14 %, no objeto y exento por separado) y los tickets de 80 y 58 mm con dirección matriz y "Obligado".
-- Probar en sandbox:
-  - Una factura y una nota de crédito.
+- Probar en sandbox (FAC, LIQ, NC y ND ya autorizadas el 2026-11-28; XML validados contra el XSD):
   - Una RET con sustento 10 (pide fecha de pago, IR de la sociedad y ejercicio fiscal).
   - Una RET con renta 338 o 340 (pide número de cajas y precio por caja).
   - Una RET sin elegir forma de pago (debe salir la del documento sustento).
   - Una compra física con el campo "Autorización".
   - Una factura con más de 15 campos adicionales o una descripción de más de 300 caracteres: debe responder un error claro y no gastar el número.
 - Descargar el ATS de ese mes y cargarlo en el DIMM.
-- Pieza 6, RIMPE negocio popular: emitir en sandbox con la leyenda "CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE" y anotar si el SRI la acepta; con eso se arregla o se descarta.
+- Pieza 6, RIMPE negocio popular: con mi RUC no sirve (no es negocio popular y el SRI podría rechazar por eso). Le pedí a un contribuyente que sí es RIMPE negocio popular que se registre en Kipu, suba su firma y emita en sandbox una factura de $1 con la leyenda "CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE". Pasar a Claude el estado, el mensaje de error completo si lo hay y el XML. Autorizada = se descarta la pieza; error 35 sobre contribuyenteRimpe = arreglar la leyenda.
 
 ## Encender después de medir
 
