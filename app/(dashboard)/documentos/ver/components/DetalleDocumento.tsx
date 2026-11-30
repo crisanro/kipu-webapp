@@ -53,6 +53,7 @@ export default function DetalleDocumento({ id, enPanel = false }: { id: string; 
     documentos_derivados:    documento.documentos_derivados ?? [],
     doc_origen_emitido:      documento.doc_origen_emitido  ?? null,
     doc_origen_recibido:     documento.doc_origen_recibido ?? null,
+    retenciones_recibidas:   documento.retenciones_recibidas ?? [],
     cliente:                 documento.cliente ?? {},
     email_comprador:         documento.email_comprador ?? null,
     es_sandbox:              documento.es_sandbox ?? false,
