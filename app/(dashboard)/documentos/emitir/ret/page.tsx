@@ -24,7 +24,7 @@ import PuntoEmision from "../components/PuntoEmision";
 import PantallaResultado from "../components/PantallaResultado";
 import { usePuntoEmision } from "../components/usePuntoEmision";
 import CamposAdicionales, { CampoAdicional } from "../components/CamposAdicionales";
-import DocOrigenSelector, { DocOrigen, numeroDocOrigen, payloadDocOrigen } from "../components/DocOrigenSelector";
+import DocOrigenSelector, { DocOrigen, baseEIvaCompra, numeroDocOrigen, payloadDocOrigen } from "../components/DocOrigenSelector";
 import EmisionLayout from "../components/EmisionLayout";
 import { InputDecimal } from "../components/HojaItem";
 import PorcentajeRetencion, { MotivoOtroPorcentaje, MOTIVO_MINIMO } from "./components/PorcentajeRetencion";
@@ -594,6 +594,14 @@ export default function NuevaRetPage() {
 
   // Detección local/exterior y retenciones sugeridas al elegir el documento sustento
   const sugerirDesdeOrigen = async (selected: DocOrigen) => {
+    // Factura que no está en Kipu: las retenciones salen de la base y el IVA escritos
+    if (selected?.tipo === "manual" && selected.data.compra) {
+      const { cat } = await cargarCatalogoUI(fechaCatalogo(selected.data.fecha));
+      const { base, iva } = baseEIvaCompra(selected.data.compra);
+      setPagoLocExt(selected.data.cliente.tipo_id === "08" ? "02" : "01");
+      setImpuestos(retencionesSugeridas(cat, base, iva));
+      return;
+    }
     if (selected?.tipo !== "kipu") return;
     // Mismo pedido (en caché) que el efecto del catálogo: las líneas salen del de esa fecha
     const { cat } = await cargarCatalogoUI(fechaCatalogo(selected.data.fecha_emision));
@@ -880,8 +888,12 @@ export default function NuevaRetPage() {
         }}
         label={origenCfg.label}
         nota={origenCfg.nota}
-        // Sin base ni IVA del documento externo el XML no sale (ver PENDIENTES.md)
-        externoNoDisponible="Próximamente: retención sobre documentos que no están en Kipu"
+        // Factura que no está en Kipu: se escribe su base e IVA y Kipu la registra en
+        // Compras al emitir. La liquidación y la nota de débito, solo desde Kipu.
+        conCompra={origenTipo === "fac_recibida"}
+        externoNoDisponible={origenTipo === "fac_recibida" ? undefined
+          : origenTipo === "liq_emitida" ? "La liquidación tiene que estar emitida en Kipu."
+          : "Si no está en Kipu, regístrala primero en Compras."}
       />
 
       {/* Período y clasificación del sustento (RET v2.0.0): casi siempre lo de siempre */}
