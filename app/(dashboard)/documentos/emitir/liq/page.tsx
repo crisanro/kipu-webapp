@@ -186,6 +186,7 @@ export default function NuevaLiqPage() {
         propina={false}
         onChange={setPagos}
         onPropinaChange={() => {}}
+        esCompra
       />
 
       <CamposAdicionales campos={camposAdicionales} onChange={setCamposAdicionales} />
