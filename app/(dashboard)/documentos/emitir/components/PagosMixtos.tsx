@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { r2, dosDecimales } from "@/lib/dinero";
 import { Plus, Trash2, AlertTriangle, Info, Wallet } from "lucide-react";
 import Seccion from "@/components/ui/Seccion";
@@ -23,6 +23,8 @@ interface Props {
   propina:         boolean;
   onChange:        (pagos: PagoItem[]) => void;
   onPropinaChange: (val: boolean) => void;
+  /** Liquidación de compra: quien paga es la empresa, no su cliente (cambia el aviso del efectivo). */
+  esCompra?:       boolean;
 }
 
 const FORMAS_PAGO: { value: FormaPagoCode; label: string }[] = [
@@ -36,10 +38,12 @@ const FORMAS_PAGO: { value: FormaPagoCode; label: string }[] = [
   { value: "21", label: "Endoso de títulos" },
 ];
 
-// ── Regla tributaria: >= $500 debe usar sistema financiero ──────────────────
+// ── Efectivo de más de $500 ─────────────────────────────────────────────────
+// Se puede vender y facturar en efectivo. La regla (art. 103 LRTI) es de quien
+// compra: sin sistema financiero no deduce el gasto ni usa el IVA como crédito
+// tributario. Solo se avisa; nunca se cambia la forma de pago real.
 const LIMITE_EFECTIVO = 500;
 const COD_EFECTIVO: FormaPagoCode = "01";
-const COD_DEFAULT_FINANCIERO: FormaPagoCode = "20"; // fallback cuando se bloquea efectivo
 
 // Nombre corto para el resumen de la sección plegada
 const NOMBRE_CORTO: Record<FormaPagoCode, string> = {
@@ -69,49 +73,27 @@ export default function PagosMixtos({
   propina,
   onChange,
   onPropinaChange,
+  esCompra = false,
 }: Props) {
   const [showPropinaWarning, setShowPropinaWarning] = useState(false);
 
-  // ── Regla $500: efectivo bloqueado si total >= LIMITE ─────────────────────
-  const efectivoBloqueado = totalFactura >= LIMITE_EFECTIVO;
-
-  // Auto-corregir: si el total sube a >= $500 y algún pago es efectivo, cambiarlo
-  useEffect(() => {
-    if (!efectivoBloqueado) return;
-    const tieneEfectivo = pagos.some(p => p.forma_pago === COD_EFECTIVO);
-    if (tieneEfectivo) {
-      onChange(
-        pagos.map(p =>
-          p.forma_pago === COD_EFECTIVO
-            ? { ...p, forma_pago: COD_DEFAULT_FINANCIERO }
-            : p
-        )
-      );
-    }
-  }, [efectivoBloqueado]);
-
-  // Formas de pago disponibles (filtra efectivo si está bloqueado)
-  const formasPagoDisponibles = efectivoBloqueado
-    ? FORMAS_PAGO.filter(f => f.value !== COD_EFECTIVO)
-    : FORMAS_PAGO;
+  // Efectivo de más de $500: se emite igual, con un aviso
+  const avisoEfectivo = totalFactura > LIMITE_EFECTIVO && pagos.some(p => p.forma_pago === COD_EFECTIVO);
 
   // Calcular saldo cubierto y restante
   // Redondeado: 1.10 + 2.20 en coma flotante da 3.3000000000000003 > 3.30
   const totalCubierto = r2(pagos.reduce((s, p) => s + (p.total ?? 0), 0));
   const saldoRestante = r2(totalFactura - totalCubierto);
 
-  const editPago = (id: string, field: keyof PagoItem, value: any) => {
-    // Bloquear si intentan poner efectivo con total >= $500
-    if (field === "forma_pago" && value === COD_EFECTIVO && efectivoBloqueado) return;
+  const editPago = (id: string, field: keyof PagoItem, value: PagoItem[keyof PagoItem]) => {
     onChange(pagos.map(p => p._id === id ? { ...p, [field]: value } : p));
   };
 
   const addPago = () => {
     const hayUnoSinTotal = pagos.some(p => p.total === null);
-    const formaPagoDefault: FormaPagoCode = efectivoBloqueado ? "19" : "19";
     onChange([...pagos, {
       _id:        genId(),
-      forma_pago: formaPagoDefault,
+      forma_pago: "19",
       total:      hayUnoSinTotal ? 0 : null,
     }]);
   };
@@ -141,16 +123,18 @@ export default function PagosMixtos({
       + (propina ? " · con propina" : "");
 
   return (
-    <Seccion titulo="Forma de pago" icono={Wallet} resumen={resumen} abierta={efectivoBloqueado || !esSaldoValido}>
+    <Seccion titulo="Forma de pago" icono={Wallet} resumen={resumen} abierta={avisoEfectivo || !esSaldoValido}>
     <div className="space-y-4">
 
-      {/* Alerta $500 */}
-      {efectivoBloqueado && (
+      {/* Aviso: efectivo de más de $500 (informativo, no bloquea) */}
+      {avisoEfectivo && (
         <div
-          className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg text-acento bg-acento/8 border border-acento/20"
+          className="flex items-start gap-2 text-xs px-3 py-2 rounded-lg text-acento bg-acento/8 border border-acento/20"
         >
-          <Info size={13} className="shrink-0" />
-          Transacciones ≥ ${dosDecimales(LIMITE_EFECTIVO)} deben utilizar el sistema financiero.
+          <Info size={13} className="shrink-0 mt-0.5" />
+          {esCompra
+            ? `Pagar en efectivo más de $${dosDecimales(LIMITE_EFECTIVO)}: puedes emitirla, pero no podrás deducir este gasto ni usar el IVA como crédito tributario.`
+            : `Cobro en efectivo de más de $${dosDecimales(LIMITE_EFECTIVO)}: puedes facturarlo, pero tu cliente no podrá deducir este gasto ni usar el IVA como crédito tributario.`}
         </div>
       )}
 
@@ -162,14 +146,11 @@ export default function PagosMixtos({
           { code: "16" as FormaPagoCode, label: "Débito" },
           { code: "19" as FormaPagoCode, label: "Crédito" },
         ].map(sc => {
-          const disabled = sc.code === COD_EFECTIVO && efectivoBloqueado;
           return (
             <button
               key={sc.code}
               type="button"
-              disabled={disabled}
               onClick={() => {
-                if (disabled) return;
                 if (pagos.length === 1 && pagos[0].total === null) {
                   editPago(pagos[0]._id, "forma_pago", sc.code);
                 } else {
@@ -181,20 +162,18 @@ export default function PagosMixtos({
                   }]);
                 }
               }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
               style={{
                 border: "1px solid var(--kipu-border)",
                 color: "var(--kipu-muted)",
                 background: "transparent",
               }}
               onMouseEnter={e => {
-                if (disabled) return;
                 e.currentTarget.style.borderColor = "var(--kipu-accent)";
                 e.currentTarget.style.color = "var(--kipu-accent)";
                 e.currentTarget.style.background = "color-mix(in srgb, var(--kipu-accent) 5%, transparent)";
               }}
               onMouseLeave={e => {
-                if (disabled) return;
                 e.currentTarget.style.borderColor = "var(--kipu-border)";
                 e.currentTarget.style.color = "var(--kipu-muted)";
                 e.currentTarget.style.background = "transparent";
@@ -230,7 +209,7 @@ export default function PagosMixtos({
                 onChange={(e) => editPago(pago._id, "forma_pago", e.target.value as FormaPagoCode)}
                 className="w-full sm:w-auto sm:flex-1 min-w-0 px-2.5 py-2 rounded-lg text-sm transition-colors focus:outline-none bg-superficie border border-borde text-texto focus:border-acento"
               >
-                {formasPagoDisponibles.map(({ value, label }) => (
+                {FORMAS_PAGO.map(({ value, label }) => (
                   <option key={value} value={value}>{label}</option>
                 ))}
               </select>
