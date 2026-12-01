@@ -153,6 +153,14 @@ const TODOS: ArticuloAyuda[] = [
     categoria: "recibidos",
     palabras:  ["compras", "gastos", "recibidos", "xml", "factura física", "proveedor", "deducible", "crédito tributario", "nota de venta"],
   },
+  {
+    slug:      "clasificacion-de-compras-con-ia",
+    titulo:    "Cómo Kipu clasifica tus compras con IA",
+    resumen:   "La IA decide si cada compra es deducible, da crédito de IVA o es activo fijo según tu negocio. Así la ayudas y la corriges.",
+    categoria: "recibidos",
+    palabras:  ["inteligencia artificial", "ia", "clasificar", "por clasificar", "revisar", "sugerida", "describir negocio",
+                "a qué se dedica", "vehículo", "combustible", "uso personal", "activo fijo"],
+  },
 
   // ── Declaración de IVA ──────────────────────────────────────────
   {
