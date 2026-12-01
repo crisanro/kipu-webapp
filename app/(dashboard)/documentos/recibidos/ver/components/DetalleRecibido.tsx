@@ -61,7 +61,7 @@ export interface ClasificacionIa {
   analizando?:        boolean;   // al instante, pedida o en curso
   falta_descripcion?: boolean;
   descripcion?:       string;    // "¿A qué se dedica tu negocio?", tal como la escribió
-  sin_contexto?:      boolean;   // sin descripción ni actividad del RUC: no se envía nada
+  sin_contexto?:      boolean;   // sin descripción, preguntas rápidas ni actividad del RUC: no se envía nada
 }
 /** Para el aviso y los enlaces: abre "¿A qué se dedica tu negocio?" en Configuración. */
 export const RUTA_DESCRIBIR_NEGOCIO = "/configuracion?sec=empresa&editar=descripcion_negocio";

@@ -14,8 +14,8 @@ import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { useAuthStore } from "@/store/auth.store";
 import Boton from "@/components/ui/Boton";
 import Hoja from "@/components/ui/Hoja";
-import ChipsFiltro from "@/components/ui/ChipsFiltro";
-import { Campo, Entrada } from "@/components/ui/Campo";
+import ChipsFiltro, { type OpcionChip } from "@/components/ui/ChipsFiltro";
+import { AreaTexto, Campo, Entrada } from "@/components/ui/Campo";
 import { useAvisos } from "@/components/ui/Avisos";
 import { cn } from "@/components/ui/cn";
 import Interruptor from "@/components/ui/Interruptor";
@@ -38,8 +38,153 @@ interface CampoFiscal {
 // "¿A qué se dedica tu negocio?" (AYUDA_NEGOCIO, la misma del registro). Con la IA
 // clasificando sus compras (GET /emisor/config → clasificacion_ia) se explica para qué la usa.
 const AYUDA_NEGOCIO_IA = "La IA de Kipu lo usa para clasificar tus compras: si son gasto deducible de renta, "
-                       + "si te dan crédito de IVA o si son un activo fijo. Si usas tu vehículo, celular o internet "
-                       + "de casa para trabajar, dilo: así también los clasifica.";
+                       + "si te dan crédito de IVA o si son un activo fijo. Cuéntale qué vendes o qué servicio "
+                       + "das y cómo trabajas.";
+
+// Se edita en su propia hoja: la descripción (hasta 500) y las preguntas rápidas
+// (emisores.perfil_negocio; backend: schemas/emisor.py PerfilNegocio). Todo opcional.
+const LARGO_DESCRIPCION = 500;
+const LARGO_COMPRAS     = 200;
+
+type ClavePregunta = "vehiculo" | "viaja" | "trabaja_en_casa" | "empleados";
+const SI_NO: OpcionChip[] = [{ valor: "SI", etiqueta: "Sí" }, { valor: "NO", etiqueta: "No" }];
+const PREGUNTAS: { key: ClavePregunta; pregunta: string; opciones: OpcionChip[] }[] = [
+  { key: "vehiculo", pregunta: "¿Usas un vehículo para trabajar?", opciones: [
+    { valor: "SOLO_TRABAJO",     etiqueta: "Solo para el trabajo" },
+    { valor: "TAMBIEN_PERSONAL", etiqueta: "También para uso personal" },
+    { valor: "NO",               etiqueta: "No" },
+  ] },
+  { key: "viaja",     pregunta: "¿Viajas a otras ciudades por trabajo?", opciones: SI_NO },
+  { key: "trabaja_en_casa", pregunta: "¿Trabajas desde tu casa?", opciones: [
+    { valor: "TODO",     etiqueta: "Sí, todo mi trabajo" },
+    { valor: "EN_PARTE", etiqueta: "En parte" },
+    { valor: "NO",       etiqueta: "No" },
+  ] },
+  { key: "empleados", pregunta: "¿Tienes empleados?", opciones: SI_NO },
+];
+const BOOLEANAS = new Set<ClavePregunta>(["viaja", "empleados"]);
+const TOTAL_PREGUNTAS = PREGUNTAS.length + 1;   // + "¿Qué compras normalmente?"
+
+function perfilDe(legal: Legal): Record<string, unknown> {
+  const p = legal.perfil_negocio;
+  return p && typeof p === "object" ? p : {};
+}
+
+/** Cuántas preguntas rápidas respondió (la fila de la lista lo muestra). */
+function respondidas(legal: Legal): number {
+  const p = perfilDe(legal);
+  return [...PREGUNTAS.map((q) => q.key), "compras_habituales"]
+    .filter((k) => p[k] !== undefined && p[k] !== null && p[k] !== "").length;
+}
+
+/** true/false → "SI"/"NO" para los chips; lo demás tal cual; sin responder = "". */
+function aChip(v: unknown): string {
+  return v === true ? "SI" : v === false ? "NO" : typeof v === "string" ? v : "";
+}
+
+function HojaNegocio({ legal, abierta, conIa, onCerrar, onGuardado }: {
+  legal:      Legal;
+  abierta:    boolean;
+  conIa:      boolean;
+  onCerrar:   () => void;
+  onGuardado: () => void;
+}) {
+  const avisos = useAvisos();
+  const perfil = perfilDe(legal);
+  const [descripcion, setDescripcion] = useState<string>(legal.descripcion_negocio ?? "");
+  const [respuestas,  setRespuestas]  = useState<Record<ClavePregunta, string>>(() => ({
+    vehiculo:        aChip(perfil.vehiculo),
+    viaja:           aChip(perfil.viaja),
+    trabaja_en_casa: aChip(perfil.trabaja_en_casa),
+    empleados:       aChip(perfil.empleados),
+  }));
+  const [compras,   setCompras]   = useState<string>(aChip(perfil.compras_habituales));
+  const [guardando, setGuardando] = useState(false);
+  const [error,     setError]     = useState("");
+
+  // Tocar la opción elegida la quita (la pregunta queda sin responder)
+  const responder = (k: ClavePregunta, v: string) =>
+    setRespuestas((r) => ({ ...r, [k]: r[k] === v ? "" : v }));
+
+  const guardar = async () => {
+    setGuardando(true);
+    setError("");
+    // Se manda el perfil entero: lo que no va queda sin responder
+    const perfilNuevo: Record<string, string | boolean> = {};
+    for (const { key } of PREGUNTAS) {
+      const v = respuestas[key];
+      if (v) perfilNuevo[key] = BOOLEANAS.has(key) ? v === "SI" : v;
+    }
+    if (compras.trim()) perfilNuevo.compras_habituales = compras.trim();
+    try {
+      await api.patch("/api/v1/app/emisor/config", {
+        descripcion_negocio: descripcion.trim() || null,
+        perfil_negocio:      perfilNuevo,
+      });
+      avisos.exito("Guardado");
+      onGuardado();
+    } catch {
+      setError("No se pudo guardar. Intenta de nuevo.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Hoja
+      abierta={abierta}
+      onCerrar={() => !guardando && onCerrar()}
+      titulo="Tu negocio"
+      pie={<>
+        <Boton variante="secundario" onClick={onCerrar} disabled={guardando}>Cancelar</Boton>
+        <Boton onClick={guardar} cargando={guardando}>Guardar</Boton>
+      </>}
+    >
+      <div className="space-y-5">
+        <Campo
+          etiqueta="¿A qué se dedica tu negocio?"
+          error={error || null}
+          ayuda={<>{conIa ? AYUDA_NEGOCIO_IA : AYUDA_NEGOCIO}{" "}
+            <span className="tabular-nums">({descripcion.length}/{LARGO_DESCRIPCION})</span></>}
+        >
+          <AreaTexto
+            value={descripcion}
+            maxLength={LARGO_DESCRIPCION}
+            rows={4}
+            placeholder="Ej.: Taller de motos en Quito. Reparo motos y vendo repuestos; a veces voy en mi moto a la casa del cliente."
+            onChange={(e) => setDescripcion(e.target.value)}
+            autoFocus
+          />
+        </Campo>
+
+        <section className="space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-texto">Preguntas rápidas (opcionales)</h3>
+            <p className="mt-0.5 text-xs text-sutil">
+              Así Kipu sabe si compras como el combustible o la luz de tu casa son de tu negocio o personales.
+            </p>
+          </div>
+          {PREGUNTAS.map((q) => (
+            <div key={q.key} className="space-y-1.5">
+              <p className="text-xs font-medium text-tenue tactil:text-sm">{q.pregunta}</p>
+              <ChipsFiltro etiqueta={q.pregunta} opciones={q.opciones} valor={respuestas[q.key]}
+                           onCambio={(v) => responder(q.key, v)} />
+            </div>
+          ))}
+          <Campo etiqueta="¿Qué compras normalmente para tu negocio?">
+            <Entrada
+              value={compras}
+              maxLength={LARGO_COMPRAS}
+              placeholder="Ej.: repuestos, aceite, llantas, herramientas"
+              onChange={(e) => setCompras(e.target.value)}
+              enterKeyHint="done"
+            />
+          </Campo>
+        </section>
+      </div>
+    </Hoja>
+  );
+}
 
 const CAMPOS_FISCALES: CampoFiscal[] = [
   { key: "ruc",                    label: "RUC",                          editable: false },
@@ -54,8 +199,8 @@ const CAMPOS_FISCALES: CampoFiscal[] = [
     render: (v) => v === 2 ? "Producción" : "Pruebas" },
   // Contexto para clasificar las compras (backend: clasificacion_ia_service)
   { key: "actividad_economica",    label: "Actividad económica (SRI)",    editable: false },
+  // Se edita en HojaNegocio (con las preguntas rápidas)
   { key: "descripcion_negocio",    label: "¿A qué se dedica tu negocio?", editable: true,
-    maxLength: 120, placeholder: "Ej.: consultorio odontológico, venta de repuestos de motos",
     ayuda: AYUDA_NEGOCIO },
 ];
 
@@ -111,14 +256,20 @@ export function DatosEmpresa({ legal, health, onActualizar, conIa = false }: {
   // ?editar=descripcion_negocio (desde el aviso de Compras): llega con ese campo abierto
   const pedido = useSearchParams().get("editar");
   const [editando,  setEditando]  = useState<CampoFiscal | null>(
-    () => (legal && campos.find((c) => c.key === pedido && c.editable)) || null);
+    () => (legal && campos.find((c) => c.key === pedido && c.editable && c.key !== "descripcion_negocio")) || null);
   const [valor,     setValor]     = useState(() => (editando ? String(legal?.[editando.key] ?? "") : ""));
   const [guardando, setGuardando] = useState(false);
   const [error,     setError]     = useState("");
+  // La hoja del negocio se vuelve a montar al abrirla (key): arranca con lo guardado
+  const [negocio,   setNegocio]   = useState(() => ({ abierta: !!legal && pedido === "descripcion_negocio", vez: 0 }));
 
   if (!legal) return null;
 
   const abrir = (c: CampoFiscal) => {
+    if (c.key === "descripcion_negocio") {
+      setNegocio((n) => ({ abierta: true, vez: n.vez + 1 }));
+      return;
+    }
     setEditando(c);
     setValor(String(legal[c.key] ?? ""));
     setError("");
@@ -150,11 +301,21 @@ export function DatosEmpresa({ legal, health, onActualizar, conIa = false }: {
         <div className="divide-y divide-borde overflow-hidden rounded-xl border border-borde bg-superficie">
           {campos.map((c) => {
             const texto = c.render ? c.render(legal[c.key]) : (legal[c.key] || "—");
+            const esNegocio = c.key === "descripcion_negocio";
+            const n = esNegocio ? respondidas(legal) : 0;
             const contenido = (
               <>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs text-sutil">{c.label}</span>
-                  <span className="mt-0.5 block break-words text-sm font-medium text-texto">{texto}</span>
+                  <span className={cn("mt-0.5 block break-words text-sm font-medium text-texto", esNegocio && "line-clamp-3")}>
+                    {texto}
+                  </span>
+                  {esNegocio && (
+                    <span className="mt-0.5 block text-xs font-medium text-acento">
+                      {n ? `Respondiste ${n} de ${TOTAL_PREGUNTAS} preguntas rápidas`
+                         : `Responde ${TOTAL_PREGUNTAS} preguntas rápidas`}
+                    </span>
+                  )}
                   {c.ayuda && <span className="mt-0.5 block text-xs text-sutil">{c.ayuda}</span>}
                 </span>
                 {c.editable && <ChevronRight size={18} className="shrink-0 text-sutil" aria-hidden />}
@@ -199,6 +360,15 @@ export function DatosEmpresa({ legal, health, onActualizar, conIa = false }: {
         ))}
         {editando?.opciones && error && <p className="mt-2 text-xs text-peligro-texto" role="alert">{error}</p>}
       </Hoja>
+
+      <HojaNegocio
+        key={negocio.vez}
+        legal={legal}
+        abierta={negocio.abierta}
+        conIa={conIa}
+        onCerrar={() => setNegocio((n) => ({ ...n, abierta: false }))}
+        onGuardado={() => { setNegocio((n) => ({ ...n, abierta: false })); onActualizar(); }}
+      />
     </div>
   );
 }
