@@ -209,6 +209,8 @@ export default function ReportesPage() {
   const [declaraciones, setDeclaraciones] = useState<DeclaracionRow[]>([]);
   const [reportes,      setReportes]      = useState<ReporteRow[]>([]);
   const [motivo,        setMotivo]        = useState<string | null>(null);
+  // ATS de la persona natural que solo lo presenta cuando retiene (lo explica el backend)
+  const [nota,          setNota]          = useState<string | null>(null);
   const [loading,       setLoading]       = useState(true);
   const [error,         setError]         = useState("");
 
@@ -231,6 +233,7 @@ export default function ReportesPage() {
       ]);
       setDeclaraciones(resDecl.data.data ?? []);
       setMotivo(resDecl.data.aplica === false ? resDecl.data.motivo ?? null : null);
+      setNota(resDecl.data.nota ?? null);
       setReportes(resRep.data.data ?? []);
     } catch (e: any) {
       setError(detalleError(e, "No se pudieron cargar las declaraciones."));
@@ -407,7 +410,8 @@ export default function ReportesPage() {
           {tab === "ATS" && (
             <Aviso>
               El ATS lo presentan los <strong>obligados a llevar contabilidad</strong>, las sociedades,
-              los contribuyentes especiales y los agentes de retención.
+              los contribuyentes especiales y los agentes de retención. Las demás personas naturales,
+              solo en los meses en que emiten liquidaciones de compra o retenciones.
             </Aviso>
           )}
 
@@ -471,6 +475,8 @@ export default function ReportesPage() {
           >
             {textoInfo}
           </div>
+
+          {nota && <Aviso>{nota}</Aviso>}
 
           {tab === "RENTA" && <OfertaRenta variante="reportes" />}
 
