@@ -171,7 +171,9 @@ function ReporteATS({ periodo }: { periodo: string }) {
   const [descargando, setDescargando] = useState(false);
   const [error,       setError]       = useState("");
 
-  const periodoFmt = (() => {
+  // El backend da el nombre ("octubre de 2026" o "2do semestre 2026": el ATS va
+  // con la periodicidad del IVA); mientras carga, el mes de la URL
+  const periodoFmt: string = data?.data?.periodo?.nombre ?? (() => {
     try {
       const [a, m] = periodo.split("-");
       return new Date(parseInt(a), parseInt(m) - 1, 1)
