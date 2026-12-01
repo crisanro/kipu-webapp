@@ -406,7 +406,8 @@ export default function ReportesPage() {
 
           {tab === "ATS" && (
             <Aviso>
-              El ATS aplica solo a <strong>obligados a llevar contabilidad</strong> y sociedades.
+              El ATS lo presentan los <strong>obligados a llevar contabilidad</strong>, las sociedades,
+              los contribuyentes especiales y los agentes de retención.
             </Aviso>
           )}
 

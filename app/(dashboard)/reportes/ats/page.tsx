@@ -412,7 +412,7 @@ function ReporteATS({ periodo }: { periodo: string }) {
           <p className="text-xs text-tenue">
             <span className="font-semibold text-texto">Estos son datos de ejemplo. </span>
             {data?.motivo === "no_obligado"
-              ? "El ATS lo presentan los obligados a llevar contabilidad y las sociedades; según tu configuración no te corresponde."
+              ? "El ATS lo presentan los obligados a llevar contabilidad, las sociedades, los contribuyentes especiales y los agentes de retención; según tu configuración no te corresponde."
               : ES_APP_NATIVA
                 ? "El ATS con tus comprobantes reales no está incluido en tu plan actual."
                 : "Suscríbete para ver tu ATS calculado con tus comprobantes reales y descargar el archivo para el SRI."}
