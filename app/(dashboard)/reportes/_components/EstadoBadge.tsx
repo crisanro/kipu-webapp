@@ -1,7 +1,10 @@
 "use client";
-import { CheckCircle2, Clock, AlertTriangle, XCircle, Zap } from "lucide-react";
+import { CheckCircle2, Clock, AlertTriangle, XCircle, Zap, MinusCircle } from "lucide-react";
 
-export type EstadoReporte = "DECLARADO" | "PENDIENTE" | "PROXIMO" | "URGENTE" | "VENCIDO" | "EN_CURSO";
+// SIN_MOVIMIENTO: ATS de un periodo cerrado sin compras, ventas ni retenciones en
+// Kipu; ese mes no se presenta (lo decide el backend)
+export type EstadoReporte = "DECLARADO" | "PENDIENTE" | "PROXIMO" | "URGENTE" | "VENCIDO" | "EN_CURSO"
+                          | "SIN_MOVIMIENTO";
 
 interface Props {
   estado:         EstadoReporte;
@@ -58,13 +61,20 @@ const CONFIG: Record<EstadoReporte, {
     border: "color-mix(in srgb, var(--kipu-info) 30%, transparent)",
     icon:   Zap,
   },
+  SIN_MOVIMIENTO: {
+    label:  "Sin movimiento",
+    color:  "var(--kipu-subtle)",
+    bg:     "color-mix(in srgb, var(--kipu-text) 6%, transparent)",
+    border: "color-mix(in srgb, var(--kipu-text) 15%, transparent)",
+    icon:   MinusCircle,
+  },
 };
 
 export default function EstadoBadge({ estado, diasRestantes, size = "md" }: Props) {
   const cfg  = CONFIG[estado] ?? CONFIG.PENDIENTE;
   const Icon = cfg.icon;
 
-  const label = diasRestantes != null && estado !== "DECLARADO" && estado !== "EN_CURSO"
+  const label = diasRestantes != null && estado !== "DECLARADO" && estado !== "EN_CURSO" && estado !== "SIN_MOVIMIENTO"
     ? diasRestantes < 0
       ? `Venció hace ${Math.abs(diasRestantes)}d`
       : diasRestantes === 0

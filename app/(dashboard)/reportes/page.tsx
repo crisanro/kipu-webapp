@@ -558,7 +558,7 @@ export default function ReportesPage() {
                   </div>
                   <div>
                     <p className="text-lg font-bold text-alerta">
-                      {items.filter(({ decl }) => !decl.declarado && !decl.en_curso).length}
+                      {items.filter(({ decl }) => !decl.declarado && !decl.en_curso && decl.estado !== "SIN_MOVIMIENTO").length}
                     </p>
                     <p className="text-xs text-sutil">Pendientes</p>
                   </div>

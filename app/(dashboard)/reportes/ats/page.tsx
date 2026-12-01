@@ -456,6 +456,19 @@ function ReporteATS({ periodo }: { periodo: string }) {
         ))}
       </div>
 
+      {/* Art. 3: sin compras, ventas ni retenciones en el periodo, no se presenta */}
+      {decl?.sin_movimiento && (
+        <div className="flex items-start gap-2.5 rounded-xl px-4 py-3 bg-superficie border border-borde">
+          <Info size={15} className="shrink-0 mt-0.5 text-acento" />
+          <p className="text-xs text-tenue">
+            <span className="font-semibold text-texto">Este periodo no lo presentas. </span>
+            No tienes compras, ventas ni retenciones registradas en Kipu, y en los meses sin
+            movimiento el ATS no se presenta. Si tuviste alguna fuera de Kipu, regístrala aquí
+            primero.
+          </p>
+        </div>
+      )}
+
       {/* Preguntas */}
       {reporte?.preguntas && (
         <PreguntasSRI preguntas={reporte.preguntas} tipo="ATS" />
