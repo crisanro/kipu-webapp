@@ -55,6 +55,7 @@ interface ReporteRow {
 interface Obligaciones {
   iva:              "MENSUAL" | "SEMESTRAL" | "NO_APLICA";
   ats:              boolean;
+  periodo_ats?:     "MENSUAL" | "SEMESTRAL";   // va con la periodicidad del IVA
   renta_formulario: "102" | "101";
   renta_modo:       "CASILLEROS" | "INFORMATIVO";
   regimen:          string;
@@ -209,6 +210,8 @@ export default function ReportesPage() {
   const [declaraciones, setDeclaraciones] = useState<DeclaracionRow[]>([]);
   const [reportes,      setReportes]      = useState<ReporteRow[]>([]);
   const [motivo,        setMotivo]        = useState<string | null>(null);
+  // ATS de la persona natural que solo lo presenta cuando retiene (lo explica el backend)
+  const [nota,          setNota]          = useState<string | null>(null);
   const [loading,       setLoading]       = useState(true);
   const [error,         setError]         = useState("");
 
@@ -231,6 +234,7 @@ export default function ReportesPage() {
       ]);
       setDeclaraciones(resDecl.data.data ?? []);
       setMotivo(resDecl.data.aplica === false ? resDecl.data.motivo ?? null : null);
+      setNota(resDecl.data.nota ?? null);
       setReportes(resRep.data.data ?? []);
     } catch (e: any) {
       setError(detalleError(e, "No se pudieron cargar las declaraciones."));
@@ -296,7 +300,9 @@ export default function ReportesPage() {
         : "Declaración mensual del IVA — Formulario 104. Vence el mes siguiente, el día que corresponde al noveno dígito del RUC."
       : tab === "RENTA"
         ? `Impuesto a la Renta anual — Formulario ${obl?.renta_formulario ?? "102"}. Vence en ${obl?.tipo_emisor === "JURIDICO" ? "abril" : "marzo"} del año siguiente.`
-        : "Anexo Transaccional Simplificado — detalle de compras y ventas. Vence el segundo mes después del periodo.";
+        : obl?.periodo_ats === "SEMESTRAL"
+          ? "Anexo Transaccional Simplificado semestral, como tu IVA. Enero–junio vence en agosto; julio–diciembre, en febrero. Día según el noveno dígito del RUC."
+          : "Anexo Transaccional Simplificado — detalle de compras y ventas. Vence el segundo mes después del periodo.";
 
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-5">
@@ -406,7 +412,9 @@ export default function ReportesPage() {
 
           {tab === "ATS" && (
             <Aviso>
-              El ATS aplica solo a <strong>obligados a llevar contabilidad</strong> y sociedades.
+              El ATS lo presentan los <strong>obligados a llevar contabilidad</strong>, las sociedades,
+              los contribuyentes especiales y los agentes de retención. Las demás personas naturales,
+              solo en los meses en que emiten liquidaciones de compra o retenciones.
             </Aviso>
           )}
 
@@ -470,6 +478,8 @@ export default function ReportesPage() {
           >
             {textoInfo}
           </div>
+
+          {nota && <Aviso>{nota}</Aviso>}
 
           {tab === "RENTA" && <OfertaRenta variante="reportes" />}
 
@@ -548,7 +558,7 @@ export default function ReportesPage() {
                   </div>
                   <div>
                     <p className="text-lg font-bold text-alerta">
-                      {items.filter(({ decl }) => !decl.declarado && !decl.en_curso).length}
+                      {items.filter(({ decl }) => !decl.declarado && !decl.en_curso && decl.estado !== "SIN_MOVIMIENTO").length}
                     </p>
                     <p className="text-xs text-sutil">Pendientes</p>
                   </div>

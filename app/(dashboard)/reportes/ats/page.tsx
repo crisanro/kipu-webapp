@@ -171,7 +171,9 @@ function ReporteATS({ periodo }: { periodo: string }) {
   const [descargando, setDescargando] = useState(false);
   const [error,       setError]       = useState("");
 
-  const periodoFmt = (() => {
+  // El backend da el nombre ("octubre de 2026" o "2do semestre 2026": el ATS va
+  // con la periodicidad del IVA); mientras carga, el mes de la URL
+  const periodoFmt: string = data?.data?.periodo?.nombre ?? (() => {
     try {
       const [a, m] = periodo.split("-");
       return new Date(parseInt(a), parseInt(m) - 1, 1)
@@ -412,7 +414,7 @@ function ReporteATS({ periodo }: { periodo: string }) {
           <p className="text-xs text-tenue">
             <span className="font-semibold text-texto">Estos son datos de ejemplo. </span>
             {data?.motivo === "no_obligado"
-              ? "El ATS lo presentan los obligados a llevar contabilidad y las sociedades; según tu configuración no te corresponde."
+              ? "El ATS lo presentan los obligados a llevar contabilidad, las sociedades, los contribuyentes especiales y los agentes de retención; según tu configuración no te corresponde."
               : ES_APP_NATIVA
                 ? "El ATS con tus comprobantes reales no está incluido en tu plan actual."
                 : "Suscríbete para ver tu ATS calculado con tus comprobantes reales y descargar el archivo para el SRI."}
@@ -453,6 +455,19 @@ function ReporteATS({ periodo }: { periodo: string }) {
           </div>
         ))}
       </div>
+
+      {/* Art. 3: sin compras, ventas ni retenciones en el periodo, no se presenta */}
+      {decl?.sin_movimiento && (
+        <div className="flex items-start gap-2.5 rounded-xl px-4 py-3 bg-superficie border border-borde">
+          <Info size={15} className="shrink-0 mt-0.5 text-acento" />
+          <p className="text-xs text-tenue">
+            <span className="font-semibold text-texto">Este periodo no lo presentas. </span>
+            No tienes compras, ventas ni retenciones registradas en Kipu, y en los meses sin
+            movimiento el ATS no se presenta. Si tuviste alguna fuera de Kipu, regístrala aquí
+            primero.
+          </p>
+        </div>
+      )}
 
       {/* Preguntas */}
       {reporte?.preguntas && (
