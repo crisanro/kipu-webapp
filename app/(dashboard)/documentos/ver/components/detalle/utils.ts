@@ -28,6 +28,17 @@ export interface AnulacionInfo {
   };
 }
 
+/** Retención que el cliente hizo sobre la factura, con lo que le toca a esta factura. */
+export interface RetencionRecibida {
+  id:                     string;
+  numero_doc:             string;
+  fecha_emision:          string | null;
+  razon_social_proveedor: string | null;
+  renta:                  number;
+  iva:                    number;
+  total:                  number;
+}
+
 export interface FacturaBase {
   id:                        string;
   numero_doc:                string;
@@ -51,7 +62,8 @@ export interface FacturaBase {
   documentos_derivados?:     any[];
   doc_origen_emitido?:      any | null;
   doc_origen_recibido?:     any | null;
-  cliente?:                  any;
+  retenciones_recibidas?:   RetencionRecibida[];
+  cliente?:                 any;
   email_comprador?:          string | null;
   es_sandbox?:               boolean;
   anulacion?:                AnulacionInfo | null;
