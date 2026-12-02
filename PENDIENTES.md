@@ -1,6 +1,22 @@
 # Pendientes
 
-Actualizado al cierre del 2026-11-28. Lo de producción se prueba con el modo sandbox, no en local.
+Actualizado el 2026-12-02. Lo de producción se prueba con el modo sandbox, no en local.
+
+## Unido en main el 2026-12-02 (falta subir y desplegar)
+
+Retención sobre factura que no está en Kipu, facturas de Stripe pendientes, retención en el detalle de la factura, enlazar retenciones viejas, motivo de la IA al corregir, ATS (quién presenta, solo retenciones, semestral, sin movimiento), perfil del negocio para la IA, script para medir el effort, artículo de ayuda de la IA, revisión con IA del 104 y regenerar_base.sql. Con todo unido: 1.237 tests del core y tsc de la web.
+
+1. Antes de desplegar el core, correr en producción: `db/2026-11-30_facturas_stripe_pendientes.sql`, `db/2026-12-01_perfil_negocio.sql` y `db/2026-12-02_revisiones_ia.sql`. Después, `db/revisar_corridos.sql` debe dar todo ✅.
+2. Subir main (core y web) y desplegar.
+3. Después de desplegar: `db/2026-11-30_enlazar_retenciones_recibidas.sql` (cambia datos): primero el paso 1 para revisar, luego el paso 2.
+4. Dokploy: `REVISION_IA=true` y `REVISION_IA_EMISORES=20`.
+5. Probar en el navegador:
+   - Configuración → Empresa → «¿A qué se dedica tu negocio?»: la hoja con la descripción de 500 y las 5 preguntas rápidas; responderlas para mi negocio.
+   - /ayuda/clasificacion-de-compras-con-ia: tablas, recuadros y que salga en el buscador.
+   - Detalle de una factura con una retención recibida: «te retuvieron $X» en Documentos relacionados.
+   - Reportes: ATS semestral, ATS solo de retenciones y meses sin movimiento («Sin movimiento»).
+   - Reporte de IVA del mes por declarar: «Revisar con IA».
+6. Medir la IA: `python -m app.scripts.medir_effort_ia 20` en el contenedor del backend y pasarle el resultado a Claude.
 
 ## Riesgos de infraestructura
 
@@ -9,7 +25,9 @@ Actualizado al cierre del 2026-11-28. Lo de producción se prueba con el modo sa
 
 ## Backlog de producto
 
-- **ALTA PRIORIDAD.** Facturas del webhook de Stripe (kipu-core1 stripe_webhook.py, `_emitir_factura_kipu`): si emitir_documento_core falla, la factura del cliente no se reintenta. Debe ir a una cola con reintentos o, como mínimo, quedar marcada como pendiente y avisarme. (Las emisiones automáticas son solo FAC y NC: stripe_webhook FAC, devolucion_service NC, cobros_en_linea FAC; el bloqueo de LIQ/RET sin plan no las afecta.)
+- Al pasar el IVA de mensual a semestral, los periodos mensuales sin declarar siguen mandando recordatorios (viene de antes).
+- Recibidos: «Marcar todas como revisadas» (confirmar muchas compras de una vez, sin crear reglas).
+- IA en reportes, fase 2: revisar que el código de retención cuadre con lo que se compró y «tu ATS en palabras». La IA solo explica; Kipu calcula.
 - API pública sin rutas para listar compras recibidas: un integrador puede retener sobre una factura que no está en Kipu (la compra se registra sola), pero el id de una compra ya registrada solo lo ve en el panel o en el 409 de esa retención. Evaluar GET de recibidos en la API pública.
 - Encabezado de las 5 páginas de emisión: mostrar el ambiente efectivo, con un badge de otro color en pruebas.
 - Nueva RET: limpiar las ramas de "créditos" y "plan gratis" del recuadro del resumen; desde que la retención exige Kipu Pro o Al Día ya no se pueden ver (commit aparte).
@@ -43,13 +61,14 @@ En main y en GitHub: core b14cbe0, signer e2c5ff4, web 4f5cb4c (ATS válido cont
 ## Encender después de medir
 
 - `VALIDAR_MONTOS_ESTRICTO`: buscar `[MONTOS] ⚠️` en los logs de producción; si no aparece ninguna (o son casos raros ya revisados), ponerlo en true.
-- Clasificación de compras con IA (en main, todo apagado): fijar en requirements.txt las dependencias que trae anthropic (httpx2, httpcore2, jiter, opentelemetry-api, sniffio, truststore); staging con `CLASIFICACION_IA=true`, modo sombra y `CLASIFICACION_IA_EMISORES` = mi empresa; medir con docs/consultas/acierto_ia.sql; pasar a "aplicar" y agregar en /planes la línea "Tus compras clasificadas con IA". `CLASIFICACION_REGLAS` cuando la app nueva esté en las tiendas.
+- Clasificación de compras con IA (en producción desde 2026-11-27, modo aplicar, solo mi empresa): medir con docs/consultas/acierto_ia.sql hasta unas 50 revisadas y con `app.scripts.medir_effort_ia`. Para abrirla a todas (`CLASIFICACION_IA_EMISORES` vacío): la política de privacidad debe nombrar a Anthropic, y agregar en /planes la línea "Tus compras clasificadas con IA". `CLASIFICACION_REGLAS` cuando la app nueva esté en las tiendas.
+- Revisión con IA del 104 (`REVISION_IA`): probarla con mi empresa y abrirla junto con la clasificación.
 
 ## Por probar (producción, en sandbox)
 
 - /al-dia en la web y en la app: recuadro "Te devolvemos el 100%. Sin preguntas.", pregunta "¿Y si me arrepiento?", contratar lleva a Stripe (cancelar antes de pagar). Pestaña "Más" → grupo "Legal" con los 3 enlaces.
 - Panel de admin: "Activar por transferencia" y "Forzar" con una empresa de prueba; en Auditoría, las acciones nuevas con la IP real (no la del servidor).
-- Configuración: "Describe tu negocio en una línea" y la actividad económica; detalle de una compra (activo fijo, "Están bien así"); una liquidación recibida no ofrece "Emitir retención".
+- Configuración: la actividad económica del SRI; detalle de una compra (activo fijo, "Están bien así"); una liquidación recibida no ofrece "Emitir retención".
 - Lista del 2026-11-26 en el navegador: listas, copiar, facturar desde otra pantalla, estilos Tailwind en claro/oscuro, hover y focus.
 
 ## Cuentas, legal y configuración
@@ -80,3 +99,6 @@ En main y en GitHub: core b14cbe0, signer e2c5ff4, web 4f5cb4c (ATS válido cont
 - Liquidaciones de compra recibidas: ya cuentan como venta en la 102 (casillero 501) y salen del ATS de compras (decisión del 2026-11-26). Confirmar el tratamiento de su retención de IVA en el 104 (hoy solo se avisa).
 - ATS: ¿las ventas con comprobante electrónico van también en detalleVentas? La ficha es ambigua; hoy Kipu las incluye con tipoComprobante 18, agrupadas por cliente.
 - RET con dividendos (sustento 10): ¿hace falta el campo adicional "valorpagadoIRsociedaddividendos" además del bloque dividendos del XML?
+- ATS, quién presenta (NAC-DGERCGC12-00001 art. 1): ¿cómo sabe Kipu si una persona natural pasa 2 veces el límite de la contabilidad (literal j)? ¿Y quién pide devolución de IVA (literal d)? Hoy Kipu no lo detecta.
+- ATS solo de retenciones (persona natural que retiene sin estar obligada): ¿van solo las compras con retención y las liquidaciones, o también otras «transacciones relacionadas»?
+- ATS semestral: ¿qué día vence según el noveno dígito del RUC? Hoy Kipu usa la regla del mensual dos meses después del cierre del semestre.
