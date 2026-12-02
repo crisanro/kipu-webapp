@@ -5,11 +5,9 @@ import { notFound, useRouter, useSearchParams } from "next/navigation";
 import api from "@/lib/api";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { rutas } from "@/lib/rutas";
-import Link from "next/link";
 import {
-  ArrowLeft, RefreshCw, CheckCircle2, AlertTriangle, Info, Calendar, Sparkles, ArrowRight,
+  ArrowLeft, RefreshCw, CheckCircle2, AlertTriangle, Info, Calendar,
 } from "lucide-react";
-import Boton from "@/components/ui/Boton";
 
 import PreguntasSRI        from "../_components/PreguntasSRI";
 import SeccionVentas       from "../_components/SeccionVentas";
@@ -22,6 +20,7 @@ import PantallaDePago      from "../_components/PantallaDePago";
 import ElegirPeriodo       from "../_components/ElegirPeriodo";
 import Alertas104          from "../_components/Alertas104";
 import AyudaAlDia          from "../_components/AyudaAlDia";
+import RevisionIa          from "../_components/RevisionIa";
 import { detalleError } from "@/lib/errores";
 import { montoEC } from "@/lib/dinero";
 import { ModalConfirmar } from "@/components/DeclaracionWidget";
@@ -53,140 +52,6 @@ interface DeclaracionPeriodo {
 }
 
 // /reportes/iva?periodo=2026-08 (antes /reportes/iva/[periodo]; ver lib/rutas.ts)
-// ── Revisión con IA (backend: app/services/declaraciones/revision_ia.py) ──────
-// Los montos que se ven aquí los puso Kipu (del 104), nunca la IA: la IA solo
-// escribe texto y nombra la cifra o el comprobante del que habla.
-interface CifraRevision { clave: string; etiqueta: string; actual: number; anterior: number }
-interface VentaRevision { descripcion: string; tarifa_texto: string; base: number; cantidad: number; documentos: string[] }
-interface CompraRevision { id: string; proveedor: string; numero: string; total: number }
-interface Revision {
-  anterior_nombre: string;
-  explicacion:     { texto: string; cifras: CifraRevision[] }[];
-  observaciones:   { tipo: string; titulo: string; detalle: string; ventas: VentaRevision[]; compras: CompraRevision[] }[];
-  creada:          string | null;
-  desactualizada:  boolean;
-}
-interface EstadoRevision { disponible: boolean; motivo?: string; revision?: Revision | null }
-
-function RevisionIa({ periodo }: { periodo: string }) {
-  const [estado,     setEstado]     = useState<EstadoRevision | null>(null);
-  const [revisando,  setRevisando]  = useState(false);
-  const [error,      setError]      = useState("");
-
-  useEffect(() => {
-    let vigente = true;
-    api.get("/api/v1/app/declaraciones/iva/revision-ia", { params: { periodo } })
-      .then((r) => { if (vigente) setEstado(r.data); })
-      .catch(() => { if (vigente) setEstado(null); });
-    return () => { vigente = false; };
-  }, [periodo]);
-
-  if (!estado || (!estado.disponible && !estado.revision)) return null;
-  const rev = estado.revision ?? null;
-
-  const revisar = async () => {
-    setRevisando(true);
-    setError("");
-    try {
-      const r = await api.post("/api/v1/app/declaraciones/iva/revision-ia", null, { params: { periodo } });
-      setEstado({ disponible: true, revision: r.data.revision });
-    } catch (e: unknown) {
-      setError(detalleError(e, "No se pudo hacer la revisión. Intenta de nuevo."));
-    } finally {
-      setRevisando(false);
-    }
-  };
-
-  const puedePedir = estado.disponible && (!rev || rev.desactualizada);
-
-  return (
-    <section className="space-y-3 rounded-xl border border-info/20 bg-info-suave p-4" aria-label="Revisión con IA">
-      <div className="flex flex-wrap items-start gap-3">
-        <Sparkles size={16} className="mt-0.5 shrink-0 text-info" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-texto">Revisión con IA</h2>
-          <p className="mt-0.5 text-xs text-sutil">
-            La IA explica tu mes y señala qué conviene revisar antes de declarar. Los valores del formulario
-            los calcula Kipu.
-          </p>
-        </div>
-        {puedePedir && (
-          <Boton tamano="sm" onClick={() => void revisar()} cargando={revisando} icono={<Sparkles size={14} />}>
-            {rev ? "Volver a revisar" : "Revisar con IA"}
-          </Boton>
-        )}
-      </div>
-
-      {error && <p className="text-xs text-peligro" role="alert">{error}</p>}
-      {estado.motivo && <p className="text-xs text-sutil">{estado.motivo}</p>}
-      {rev?.desactualizada && estado.disponible && (
-        <p className="text-xs font-medium text-texto">
-          Tus ventas o compras cambiaron desde esta revisión: vuelve a revisar para verla al día.
-        </p>
-      )}
-
-      {rev && (
-        <div className="space-y-3">
-          {rev.explicacion.length > 0 && (
-            <div className="space-y-2 rounded-lg bg-superficie p-3">
-              {rev.explicacion.map((f, i) => (
-                <div key={i}>
-                  <p className="text-sm text-texto">{f.texto}</p>
-                  {f.cifras.length > 0 && (
-                    <p className="mt-0.5 text-xs text-sutil">
-                      {f.cifras.map((c) => `${c.etiqueta}: $${montoEC(c.actual)} (${rev.anterior_nombre}: $${montoEC(c.anterior)})`).join(" · ")}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {rev.observaciones.length === 0 ? (
-            <p className="flex items-center gap-1.5 text-xs text-texto">
-              <CheckCircle2 size={14} className="shrink-0 text-exito" aria-hidden /> La IA no encontró nada que revisar.
-            </p>
-          ) : rev.observaciones.map((o, i) => (
-            <div key={i} className="space-y-1.5 rounded-lg border border-borde bg-superficie p-3">
-              <p className="text-sm font-semibold text-texto">{o.titulo}</p>
-              <p className="text-xs leading-relaxed text-texto">{o.detalle}</p>
-              <ul className="space-y-1 text-xs text-sutil">
-                {o.ventas.map((v) => (
-                  <li key={`${v.descripcion}-${v.tarifa_texto}`} className="flex flex-wrap items-center gap-x-2">
-                    <span className="min-w-0">
-                      Venta: {v.descripcion} · {v.tarifa_texto} · ${montoEC(v.base)} en {v.cantidad} factura{v.cantidad === 1 ? "" : "s"}
-                    </span>
-                    {v.documentos[0] && (
-                      <Link href={rutas.documento(v.documentos[0])}
-                            className="inline-flex items-center gap-1 font-medium text-acento hover:underline">
-                        Ver factura <ArrowRight size={12} aria-hidden />
-                      </Link>
-                    )}
-                  </li>
-                ))}
-                {o.compras.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center gap-x-2">
-                    <span className="min-w-0">Compra: {c.proveedor} · {c.numero} · ${montoEC(c.total)}</span>
-                    <Link href={rutas.recibido(c.id)}
-                          className="inline-flex items-center gap-1 font-medium text-acento hover:underline">
-                      Abrir compra <ArrowRight size={12} aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-
-          <p className="text-[11px] text-sutil">
-            Son sugerencias de la IA: revisa cada caso antes de cambiar algo. La IA no cambia tus compras,
-            tus ventas ni tu declaración.
-          </p>
-        </div>
-      )}
-    </section>
-  );
-}
-
 export default function ReporteIVAPage() {
   const periodo = useSearchParams().get("periodo");
   if (!periodo) notFound();
@@ -528,7 +393,7 @@ function ReporteIVA({ periodo }: { periodo: string }) {
       </div>
 
       {/* Revisión con IA: Kipu calcula, la IA solo explica y señala (a pedido) */}
-      {!esDemo && <RevisionIa periodo={periodo} />}
+      {!esDemo && <RevisionIa tipo="IVA" periodo={periodo} />}
 
       {/* Preguntas SRI */}
       {reporte?.preguntas && (
