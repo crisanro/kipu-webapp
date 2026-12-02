@@ -10,8 +10,7 @@ Actualizado al cierre del 2026-11-28. Lo de producción se prueba con el modo sa
 ## Backlog de producto
 
 - **ALTA PRIORIDAD.** Facturas del webhook de Stripe (kipu-core1 stripe_webhook.py, `_emitir_factura_kipu`): si emitir_documento_core falla, la factura del cliente no se reintenta. Debe ir a una cola con reintentos o, como mínimo, quedar marcada como pendiente y avisarme. (Las emisiones automáticas son solo FAC y NC: stripe_webhook FAC, devolucion_service NC, cobros_en_linea FAC; el bloqueo de LIQ/RET sin plan no las afecta.)
-- **ALTA PRIORIDAD.** RET sobre documento externo no funciona (API y modo manual del panel): faltan total_sin_impuestos_sustento, importe_total_sustento e impuestos_doc_sustento en RetencionCreate y en DocOrigenSelector. Mientras tanto, el panel no ofrece "Externo" en Nueva RET y la documentación de /emitir/retencion lo marca como no disponible.
-- API pública sin rutas para registrar ni listar compras recibidas: un integrador solo puede obtener doc_origen_recibido_id desde el panel. Evaluar POST/GET de recibidos en la API pública junto con la propuesta de RET sobre documento externo.
+- API pública sin rutas para listar compras recibidas: un integrador puede retener sobre una factura que no está en Kipu (la compra se registra sola), pero el id de una compra ya registrada solo lo ve en el panel o en el 409 de esa retención. Evaluar GET de recibidos en la API pública.
 - Encabezado de las 5 páginas de emisión: mostrar el ambiente efectivo, con un badge de otro color en pruebas.
 - Nueva RET: limpiar las ramas de "créditos" y "plan gratis" del recuadro del resumen; desde que la retención exige Kipu Pro o Al Día ya no se pueden ver (commit aparte).
 - kipu-core1 dashboard_service.py: health.suscripcion_activa usa sub_estado in ("ACTIVO","TRIAL") sin fechas, distinto de suscripcion_vigente (igual en ~15 sitios más). El trabajo de suscripciones manuales corre cada hora, así que el desfase es de una hora como mucho: se dejó a propósito. Unificarlo si alguien empieza a leerlo para decidir algo.
@@ -36,6 +35,7 @@ En main y en GitHub: core b14cbe0, signer e2c5ff4, web 4f5cb4c (ATS válido cont
   - Una RET con renta 338 o 340 (pide número de cajas y precio por caja).
   - Una RET sin elegir forma de pago (debe salir la del documento sustento).
   - Una compra física con el campo "Autorización".
+  - Una RET sobre una factura que no está en Kipu ("No está en Kipu": subtotal, IVA y autorización). En sandbox la compra no se guarda; en producción debe aparecer en Compras. Y una RET sobre una compra física (antes salía la autorización "FISICO-…" y el SRI la devolvía).
   - Una factura con más de 15 campos adicionales o una descripción de más de 300 caracteres: debe responder un error claro y no gastar el número.
 - Descargar el ATS de ese mes y cargarlo en el DIMM.
 - Pieza 6, RIMPE negocio popular: con mi RUC no sirve (no es negocio popular y el SRI podría rechazar por eso). Le pedí a un contribuyente que sí es RIMPE negocio popular que se registre en Kipu, suba su firma y emita en sandbox una factura de $1 con la leyenda "CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE". Pasar a Claude el estado, el mensaje de error completo si lo hay y el XML. Autorizada = se descarta la pieza; error 35 sobre contribuyenteRimpe = arreglar la leyenda.
