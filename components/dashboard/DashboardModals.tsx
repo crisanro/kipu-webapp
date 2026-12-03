@@ -10,6 +10,7 @@ import { abrirEmpresa } from "@/lib/empresa";
 import { detalleError } from "@/lib/errores";
 import { useAvisos } from "@/components/ui/Avisos";
 import api from "@/lib/api";
+import { Girando } from "@/components/ui/Esqueleto";
 
 export function ModalLogout({ onConfirm, onCancel, cerrando = false }: {
   onConfirm: () => void;
@@ -172,10 +173,7 @@ export function SelectorEmpresa({ onClose }: { onClose: () => void }) {
                     </span>
                     {activa && <CheckCircle2 className="text-acento" size={14} />}
                     {cambiando === e.id && (
-                      <div
-                        className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-                        style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-                      />
+                      <Girando color="var(--kipu-accent)" />
                     )}
                   </div>
                 </button>
@@ -191,10 +189,7 @@ export function SelectorEmpresa({ onClose }: { onClose: () => void }) {
                   style={{ color: esDefault ? "var(--kipu-warning)" : "var(--kipu-muted)" }}
                 >
                   {guardandoDefault === e.id ? (
-                    <div
-                      className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                      style={{ borderColor: "var(--kipu-warning)", borderTopColor: "transparent" }}
-                    />
+                    <Girando tamano="w-3.5 h-3.5" color="var(--kipu-warning)" />
                   ) : (
                     <Star size={14} fill={esDefault ? "currentColor" : "none"} />
                   )}

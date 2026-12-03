@@ -101,6 +101,7 @@ export default function NuevaProformaPage() {
           identificacion:          clienteNuevo.identificacion,
           razon_social:            clienteNuevo.razon_social,
           email:                   clienteNuevo.email,
+          ...(clienteNuevo.direccion ? { direccion: clienteNuevo.direccion } : {}),
         });
         clienteId = res.data.uid ?? null;
       } else if (clienteSelected && !esConsumidorFinal) {

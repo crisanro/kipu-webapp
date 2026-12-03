@@ -15,6 +15,7 @@ import AccesosRapidos from "./components/AccesosRapidos";
 import OfertaRenta from "@/components/renta/OfertaRenta";
 import { ES_APP_NATIVA, rutaFueraDelPlan } from "@/lib/plataforma";
 import { usePermiso } from "@/hooks/usePermiso";
+import { hoyEC, inicioMesEC } from "@/lib/fecha";
 
 // El gráfico usa recharts (~370 KB): se baja aparte, después de pintar el panel.
 // Mientras tanto, un esqueleto del mismo tamaño para que la pantalla no salte.
@@ -50,9 +51,8 @@ export default function DashboardPage() {
   const empresa = useAuthStore((s) => s.empresa);
   const { activo: sandbox } = useSandboxStore();
 
-  const hoyStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" });
-  const [anio, mes] = hoyStr.split("-");
-  const primerDia = `${anio}-${mes}-01`;
+  const hoyStr    = hoyEC();
+  const primerDia = inicioMesEC();
 
   // La clave incluye la empresa: nunca se muestran cifras de otra empresa
   const { data, isLoading, error, mutate } = useSWR<DashboardData>(

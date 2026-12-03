@@ -6,6 +6,7 @@ import Seccion from "@/components/ui/Seccion";
 import Boton from "@/components/ui/Boton";
 import { Dato, SeccionAdicionales, SeccionEmisor, SeccionFormaPago, TIPO_ID, type FacturaBase } from "./DetalleShared";
 import { dosDecimales } from "@/lib/dinero";
+import { etiquetaImpuesto } from "@/lib/iva";
 
 interface Props { factura: FacturaBase; }
 
@@ -63,7 +64,7 @@ export default function DetalleNDB({ factura }: Props) {
         <div className="space-y-1.5 text-sm tabular-nums">
           {impuestos.map((imp: any, i: number) => (
             <div key={i} className="flex justify-between text-tenue">
-              <span>IVA {imp.tarifa}% · Base ${dosDecimales(imp.baseImponible)}</span>
+              <span>{etiquetaImpuesto(imp)} · Base ${dosDecimales(imp.baseImponible)}</span>
               <span>${dosDecimales(imp.valor)}</span>
             </div>
           ))}

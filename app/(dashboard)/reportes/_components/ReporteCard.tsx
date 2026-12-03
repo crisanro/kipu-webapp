@@ -141,7 +141,9 @@ export default function ReporteCard({
                            estado === "PROXIMO" ? "var(--kipu-warning)" : "var(--kipu-subtle)",
                   }}
                 >
-                  Vence: {fmtFecha(vencimiento)}
+                  {estado === "SIN_MOVIMIENTO"
+                    ? "Sin compras, ventas ni retenciones en Kipu: no se presenta"
+                    : <>Vence: {fmtFecha(vencimiento)}</>}
                 </p>
               </div>
             )}

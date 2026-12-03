@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import EstadoSRI from "./_EstadoSRI";
+import { esCorreoValido } from "@/lib/identificacion";
 import {
   Mail, Send, Plug, CheckCircle2, XCircle, AlertTriangle,
   RotateCw, ExternalLink, Loader2, Info, MinusCircle
@@ -127,7 +128,7 @@ export default function AdminDiagnosticoPage() {
     }
   };
 
-  const destinoValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destino.trim());
+  const destinoValido = esCorreoValido(destino.trim());
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-3xl mx-auto">

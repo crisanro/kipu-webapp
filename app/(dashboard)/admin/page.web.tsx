@@ -10,6 +10,7 @@ import {
   Building2, CheckCircle2, Clock, UserCircle
 } from "lucide-react";
 import { compactoK } from "@/lib/dinero";
+import { Girando } from "@/components/ui/Esqueleto";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -58,10 +59,7 @@ export default function AdminPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div
-          className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-          style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-        />
+        <Girando tamano="w-6 h-6" color="var(--kipu-accent)" />
       </div>
     );
   }

@@ -15,6 +15,7 @@ import {
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
 import { useModoSeguro } from "@/components/admin/ModoSeguro";
+import { Girando } from "@/components/ui/Esqueleto";
 
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString("es-EC", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
@@ -231,10 +232,7 @@ export default function AdminEmisorDetallePage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div
-          className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-          style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-        />
+        <Girando tamano="w-6 h-6" color="var(--kipu-accent)" />
       </div>
     );
   }
@@ -575,10 +573,7 @@ export default function AdminEmisorDetallePage() {
               >
                 {guardando ? (
                   <>
-                    <div
-                      className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                      style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                    />
+                    <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
                     Guardando...
                   </>
                 ) : (
@@ -750,10 +745,7 @@ export default function AdminEmisorDetallePage() {
             >
               {activando ? (
                 <>
-                  <div
-                    className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                    style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                  />
+                  <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
                   Activando...
                 </>
               ) : (
@@ -789,10 +781,7 @@ export default function AdminEmisorDetallePage() {
                     }}
                   >
                     {forzandoEstado ? (
-                      <div
-                        className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin mx-auto"
-                        style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                      />
+                      <Girando tamano="w-3 h-3" className="mx-auto" />
                     ) : (
                       estado
                     )}
@@ -1052,10 +1041,7 @@ export default function AdminEmisorDetallePage() {
                 }}
               >
                 {recargando ? (
-                  <div
-                    className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                    style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                  />
+                  <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
                 ) : (
                   <Plus size={14} />
                 )}

@@ -299,7 +299,7 @@ export default function FormularioEmpresa({ onCreada, pie }: {
               <Entrada
                 name="descripcion_negocio"
                 enterKeyHint="go"
-                maxLength={120}
+                maxLength={500}
                 value={form.descripcion_negocio}
                 onChange={(e) => cambiar("descripcion_negocio", e.target.value)}
                 placeholder="Ej.: consultorio odontológico, venta de repuestos de motos"

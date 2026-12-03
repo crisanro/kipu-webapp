@@ -27,6 +27,33 @@ export function etiquetaIva(tipo: string | number): string {
 }
 
 /**
+ * Tipo de IVA de un impuesto ya emitido (detalle o resumen del documento guardado),
+ * con la tarifa tal cual: "15", "0", "NA" (no objeto, código 6), "EX" (exento, código 7).
+ * No objeto y exento llevan tarifa 0: sin mirar el código salían como 0 %.
+ */
+function tipoDeImpuesto(imp: unknown): string {
+  const i  = (imp ?? {}) as { codigoPorcentaje?: unknown; tarifa?: unknown };
+  const cp = String(i.codigoPorcentaje ?? "").trim();
+  if (cp === "6") return "NA";
+  if (cp === "7") return "EX";
+  const tarifa = parseFloat(String(i.tarifa ?? ""));
+  return Number.isFinite(tarifa) ? String(tarifa) : "";
+}
+
+/** "IVA 15%", "No objeto de IVA" o "Exento de IVA" (vacío si no hay dato). */
+export function etiquetaImpuesto(imp: unknown): string {
+  const t = tipoDeImpuesto(imp);
+  return t === "NA" ? "No objeto de IVA" : t === "EX" ? "Exento de IVA" : t ? `IVA ${t}%` : "";
+}
+
+/** "Subtotal 15%", "Subtotal 0%", "Subtotal no objeto de IVA" o "Subtotal exento de IVA" (como el RIDE). */
+export function etiquetaSubtotal(imp: unknown): string {
+  const t = tipoDeImpuesto(imp);
+  return t === "NA" ? "Subtotal no objeto de IVA" : t === "EX" ? "Subtotal exento de IVA"
+       : t ? `Subtotal ${t}%` : "Subtotal";
+}
+
+/**
  * Tipo de IVA de un ítem copiado del XML del SRI (<detalle><impuestos><impuesto>).
  * "No objeto" y "Exento" llevan tarifa 0: solo se distinguen por codigoPorcentaje
  * (6 y 7). Antes se miraba la tarifa y quedaban como 0%.

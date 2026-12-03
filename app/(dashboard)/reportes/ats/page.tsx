@@ -13,9 +13,11 @@ import SeccionRetenciones  from "../_components/SeccionRetenciones";
 import ResumenImpositivo   from "../_components/ResumenImpositivo";
 import DocumentosIncluidos from "../_components/DocumentosIncluidos";
 import EstadoBadge         from "../_components/EstadoBadge";
+import RevisionIa          from "../_components/RevisionIa";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { detalleError } from "@/lib/errores";
 import { montoEC, numeroEC } from "@/lib/dinero";
+import { Girando } from "@/components/ui/Esqueleto";
 
 function TablaDetalle({ titulo, rows, columnas, color = "indigo" }: {
   titulo:   string;
@@ -171,7 +173,9 @@ function ReporteATS({ periodo }: { periodo: string }) {
   const [descargando, setDescargando] = useState(false);
   const [error,       setError]       = useState("");
 
-  const periodoFmt = (() => {
+  // El backend da el nombre ("octubre de 2026" o "2do semestre 2026": el ATS va
+  // con la periodicidad del IVA); mientras carga, el mes de la URL
+  const periodoFmt: string = data?.data?.periodo?.nombre ?? (() => {
     try {
       const [a, m] = periodo.split("-");
       return new Date(parseInt(a), parseInt(m) - 1, 1)
@@ -227,10 +231,7 @@ function ReporteATS({ periodo }: { periodo: string }) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center space-y-3">
-          <div
-            className="w-7 h-7 border-2 border-t-transparent rounded-full animate-spin mx-auto"
-            style={{ borderColor: "#22d3ee", borderTopColor: "transparent" }}
-          />
+          <Girando tamano="w-7 h-7" color="#22d3ee" className="mx-auto" />
           <p className="text-sm text-sutil">Generando Anexo Transaccional...</p>
         </div>
       </div>
@@ -380,10 +381,7 @@ function ReporteATS({ periodo }: { periodo: string }) {
             }}
           >
             {regenerando ? (
-              <div
-                className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-              />
+              <Girando tamano="w-3.5 h-3.5" />
             ) : (
               <RefreshCw size={13} />
             )}
@@ -412,7 +410,7 @@ function ReporteATS({ periodo }: { periodo: string }) {
           <p className="text-xs text-tenue">
             <span className="font-semibold text-texto">Estos son datos de ejemplo. </span>
             {data?.motivo === "no_obligado"
-              ? "El ATS lo presentan los obligados a llevar contabilidad y las sociedades; según tu configuración no te corresponde."
+              ? "El ATS lo presentan los obligados a llevar contabilidad, las sociedades, los contribuyentes especiales y los agentes de retención; según tu configuración no te corresponde."
               : ES_APP_NATIVA
                 ? "El ATS con tus comprobantes reales no está incluido en tu plan actual."
                 : "Suscríbete para ver tu ATS calculado con tus comprobantes reales y descargar el archivo para el SRI."}
@@ -453,6 +451,22 @@ function ReporteATS({ periodo }: { periodo: string }) {
           </div>
         ))}
       </div>
+
+      {/* Art. 3: sin compras, ventas ni retenciones en el periodo, no se presenta */}
+      {decl?.sin_movimiento && (
+        <div className="flex items-start gap-2.5 rounded-xl px-4 py-3 bg-superficie border border-borde">
+          <Info size={15} className="shrink-0 mt-0.5 text-acento" />
+          <p className="text-xs text-tenue">
+            <span className="font-semibold text-texto">Este periodo no lo presentas. </span>
+            No tienes compras, ventas ni retenciones registradas en Kipu, y en los meses sin
+            movimiento el ATS no se presenta. Si tuviste alguna fuera de Kipu, regístrala aquí
+            primero.
+          </p>
+        </div>
+      )}
+
+      {/* Revisión con IA: Kipu arma el anexo, la IA solo explica y revisa las retenciones (a pedido) */}
+      {!esDemo && <RevisionIa tipo="ATS" periodo={periodo} />}
 
       {/* Preguntas */}
       {reporte?.preguntas && (

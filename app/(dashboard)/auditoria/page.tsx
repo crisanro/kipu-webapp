@@ -6,6 +6,7 @@ import {
   Search, X, Filter,
 } from "lucide-react";
 import { detalleError } from "@/lib/errores";
+import { Girando } from "@/components/ui/Esqueleto";
 
 // =============================================================================
 // TIPOS
@@ -181,7 +182,7 @@ export default function AuditoriaPage() {
             className="p-2 rounded-lg transition-colors disabled:opacity-40 border border-borde text-sutil enabled:hover:text-texto enabled:hover:bg-texto/5"
           >
             {loading ? (
-              <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "currentColor", borderTopColor: "transparent" }} />
+              <Girando />
             ) : (
               <RefreshCw size={16} />
             )}
@@ -281,10 +282,7 @@ export default function AuditoriaPage() {
       {/* Loading */}
       {loading && items.length === 0 ? (
         <div className="flex items-center justify-center py-20">
-          <div
-            className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-          />
+          <Girando tamano="w-8 h-8" color="var(--kipu-accent)" />
         </div>
       ) : !error && (
         <>

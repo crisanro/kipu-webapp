@@ -6,8 +6,8 @@
 // empresa no es elegible o si la renta ya va incluida en su Kipu Al Día. Si ya la
 // compró, lleva a ver el avance.
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import { ArrowRight, FileCheck2 } from "lucide-react";
 import api from "@/lib/api";
 import { hoyEC } from "@/lib/fecha";
@@ -30,17 +30,14 @@ type Variante = "reportes" | "dashboard" | "al-dia";
 
 export default function OfertaRenta({ variante, anio }: { variante: Variante; anio?: number }) {
   const enProduccion = useAuthStore((s) => s.empresa?.ambiente === 2);
-  const [estado, setEstado] = useState<EstadoRenta | null>(null);
+  const empresaId    = useAuthStore((s) => s.empresa?.id ?? null);
 
-  useEffect(() => {
-    // Kipu Renta se vende solo en la web: la app no tiene /renta
-    if (!enProduccion || ES_APP_NATIVA) return;
-    let vivo = true;
-    api.get("/api/v1/app/renta/estado")
-      .then((r) => { if (vivo) setEstado(r.data.data); })
-      .catch(() => {});
-    return () => { vivo = false; };
-  }, [enProduccion]);
+  // Kipu Renta se vende solo en la web: la app no tiene /renta. Con SWR queda en
+  // caché: cambiar de pestaña en /reportes ya no la vuelve a pedir.
+  const { data: estado } = useSWR(
+    enProduccion && !ES_APP_NATIVA && empresaId ? ["/api/v1/app/renta/estado", empresaId] : null,
+    ([url]: [string, number]) => api.get(url).then((r) => r.data.data as EstadoRenta).catch(() => null),
+  );
 
   if (!estado || !estado.disponible || estado.motivo_no_elegible || estado.incluida_en_al_dia) return null;
   if (anio !== undefined && anio !== estado.anio) return null;

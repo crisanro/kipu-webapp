@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, X, SwitchCamera, Zap } from "lucide-react";
+import { Girando } from "@/components/ui/Esqueleto";
 
 interface Props {
   onScan: (code: string) => void;
@@ -215,10 +216,7 @@ export default function BarcodeScanner({ onScan, onClose }: Props) {
 
         {!ready && !error && (
           <div className="flex items-center justify-center py-4 gap-2">
-            <div
-              className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-            />
+            <Girando color="var(--kipu-accent)" />
             <span className="text-xs text-sutil">
               Iniciando cámara...
             </span>

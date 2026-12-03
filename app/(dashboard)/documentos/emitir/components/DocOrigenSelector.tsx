@@ -4,7 +4,8 @@
 //     últimos documentos (casi siempre es uno reciente). En la compu, Enter elige
 //     el primero.
 //   - Documento que no está en Kipu ("externo"): en una hoja con campos grandes y
-//     el teclado correcto.
+//     el teclado correcto. En la retención pide además la base y el IVA: Kipu
+//     registra esa factura en Compras al emitir (así entra al ATS y al 104).
 //   - Elegido: una tarjeta con número, nombre, fecha y total; la X lo cambia.
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
@@ -14,9 +15,10 @@ import Hoja from "@/components/ui/Hoja";
 import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import ChipsFiltro from "@/components/ui/ChipsFiltro";
-import { Campo, Entrada, type Teclado } from "@/components/ui/Campo";
+import { Campo, Entrada } from "@/components/ui/Campo";
 import { cn } from "@/components/ui/cn";
-import { dosDecimales } from "@/lib/dinero";
+import { dosDecimales, r2 } from "@/lib/dinero";
+import { opcionesTipoId, TECLADO_ID } from "@/lib/identificacion";
 
 export interface DocOrigenKipu {
   id:             string;
@@ -32,6 +34,15 @@ export interface DocOrigenKipu {
   estado_sri:     string;
 }
 
+/** Retención sobre una factura que no está en Kipu: lo que Kipu guarda en Compras. Textos de los campos. */
+export interface CompraExterna {
+  autorizacion: string;     // clave de acceso (49) o autorización impresa (10); opcional
+  tarifa:       "15" | "5";
+  baseIva:      string;     // subtotal que paga IVA
+  iva:          string;     // se calcula; se puede corregir (redondeo de la factura)
+  base0:        string;     // subtotal 0%
+}
+
 export interface DocOrigenManual {
   numero:  string;
   fecha:   string;
@@ -42,6 +53,7 @@ export interface DocOrigenManual {
     razon_social:   string;
     email:          string;
   };
+  compra?: CompraExterna;
 }
 
 export type DocOrigen =
@@ -58,6 +70,8 @@ interface Props {
   nota?:        string;           // mensaje informativo opcional
   /** Si viene, no se ofrece "Externo" (documento que no está en Kipu): en su lugar, este texto. */
   externoNoDisponible?: string;
+  /** Retención: el documento externo lleva su base e IVA y Kipu lo registra en Compras. */
+  conCompra?: boolean;
 }
 
 // dd/mm/aaaa mientras se escribe
@@ -74,14 +88,7 @@ const TODOS_TIPOS_COD = [
   { valor: "05", etiqueta: "Nota de débito",        tipos: ["NDB"], corto: "NDB" },
 ];
 
-const TIPOS_ID = [
-  { valor: "04", etiqueta: "RUC"       },
-  { valor: "05", etiqueta: "Cédula"    },
-  { valor: "06", etiqueta: "Pasaporte" },
-  { valor: "08", etiqueta: "Exterior"  },
-];
-
-const TECLADO_ID: Record<string, Teclado> = { "04": "ruc", "05": "cedula", "06": "pasaporte", "08": "pasaporte" };
+const TIPOS_ID = opcionesTipoId();
 
 const TIPO_DOC_LABEL: Record<string, string> = {
   FAC: "factura",
@@ -114,10 +121,45 @@ function aDocKipu(d: FilaApi): DocOrigenKipu {
   };
 }
 
-const manualVacio = (cod_doc: string): DocOrigenManual => ({
+const manualVacio = (cod_doc: string, conCompra: boolean): DocOrigenManual => ({
   numero: "", fecha: "", cod_doc,
-  cliente: { tipo_id: "05", identificacion: "", razon_social: "", email: "" },
+  // La factura de un proveedor casi siempre trae RUC
+  cliente: { tipo_id: conCompra ? "04" : "05", identificacion: "", razon_social: "", email: "" },
+  ...(conCompra ? { compra: { autorizacion: "", tarifa: "15", baseIva: "", iva: "", base0: "" } } : {}),
 });
+
+const TARIFAS: { valor: CompraExterna["tarifa"]; etiqueta: string }[] = [
+  { valor: "15", etiqueta: "15 %" },
+  { valor: "5",  etiqueta: "5 %"  },
+];
+const AUTORIZACION_OK = /^(\d{10}|\d{37}|\d{49})$/;
+
+const montoDe = (texto: string): number => r2(parseFloat(texto.replace(",", ".")) || 0);
+const ivaDe   = (baseIva: string, tarifa: string): string => {
+  const base = montoDe(baseIva);
+  return base > 0 ? r2(base * Number(tarifa) / 100).toFixed(2) : "";
+};
+
+/** Base sin IVA e IVA de la factura externa (para sugerir las retenciones). */
+export function baseEIvaCompra(c: CompraExterna): { base: number; iva: number } {
+  return { base: r2(montoDe(c.baseIva) + montoDe(c.base0)), iva: montoDe(c.iva) };
+}
+
+/** Lo que falta o está mal en la compra externa (null si está bien). */
+function errorCompra(c: CompraExterna): string | null {
+  if (c.autorizacion && !AUTORIZACION_OK.test(c.autorizacion)) return "La autorización tiene 10 dígitos (49 si es electrónica).";
+  const { base, iva } = baseEIvaCompra(c);
+  if (base + iva <= 0) return "Escribe el subtotal de la factura.";
+  if (montoDe(c.iva) > 0 && montoDe(c.baseIva) <= 0) return "El IVA va con un subtotal que paga IVA.";
+  return null;
+}
+
+function payloadCompra(c: CompraExterna): Record<string, unknown> {
+  const bases: Record<string, unknown>[] = [];
+  if (montoDe(c.baseIva) > 0) bases.push({ tipo_iva: c.tarifa, base_imponible: montoDe(c.baseIva), valor_iva: montoDe(c.iva) });
+  if (montoDe(c.base0) > 0)   bases.push({ tipo_iva: "0", base_imponible: montoDe(c.base0) });
+  return { bases_doc_sustento: bases, ...(c.autorizacion ? { num_aut_doc_sustento: c.autorizacion } : {}) };
+}
 
 // ── Lo que las pantallas de emitir hacen con el documento elegido ─────────────
 
@@ -145,6 +187,7 @@ export function payloadDocOrigen(doc: NonNullable<DocOrigen>, campoId = "doc_ori
     doc_origen_fecha:   doc.data.fecha,
     doc_origen_cod_doc: doc.data.cod_doc,
     cliente_origen:     doc.data.cliente,
+    ...(doc.data.compra ? payloadCompra(doc.data.compra) : {}),
   };
 }
 
@@ -201,6 +244,7 @@ export default function DocOrigenSelector({
   label = "Documento origen",
   nota,
   externoNoDisponible,
+  conCompra = false,
 }: Props) {
   const [query,    setQuery]    = useState("");
   const [results,  setResults]  = useState<DocOrigenKipu[]>([]);
@@ -264,7 +308,7 @@ export default function DocOrigenSelector({
   };
 
   const abrirManual = () => {
-    const m = manualVacio(codDocInicial);
+    const m = manualVacio(codDocInicial, conCompra);
     // Si en el buscador se escribió un número de comprobante, la hoja ya lo trae
     if (/^[\d-]+$/.test(query.trim())) m.numero = formatoNumeroDoc(query.trim());
     setManual(m);
@@ -272,8 +316,18 @@ export default function DocOrigenSelector({
 
   const errNumero = manual && manual.numero && !NUMERO_OK.test(manual.numero) ? "Formato 001-001-000000001." : null;
   const errFecha  = manual && manual.fecha  && !FECHA_OK.test(manual.fecha)   ? "Formato dd/mm/aaaa." : null;
+  const errAutorizacion = manual?.compra?.autorizacion && !AUTORIZACION_OK.test(manual.compra.autorizacion)
+    ? "10 dígitos (49 si es electrónica)." : null;
   const puedeConfirmar = !!manual && NUMERO_OK.test(manual.numero) && FECHA_OK.test(manual.fecha)
-    && !!manual.cliente.identificacion.trim() && !!manual.cliente.razon_social.trim();
+    && !!manual.cliente.identificacion.trim() && !!manual.cliente.razon_social.trim()
+    && (!manual.compra || !errorCompra(manual.compra));
+  const cambiarCompra = (cambio: Partial<CompraExterna>) => {
+    if (!manual?.compra) return;
+    const compra = { ...manual.compra, ...cambio };
+    // El IVA se recalcula al cambiar el subtotal o la tarifa (después se puede corregir)
+    if ("baseIva" in cambio || "tarifa" in cambio) compra.iva = ivaDe(compra.baseIva, compra.tarifa);
+    setManual({ ...manual, compra });
+  };
 
   const confirmarManual = () => {
     if (!manual || !puedeConfirmar) return;
@@ -319,7 +373,10 @@ export default function DocOrigenSelector({
             <p className="text-xs text-sutil">
               {value.tipo === "kipu"
                 ? <>{value.data.fecha_emision} · <span className="tabular-nums">${dosDecimales(value.data.importe_total)}</span></>
-                : <>{value.data.fecha} · No está en Kipu</>}
+                : value.data.compra
+                  ? <>{value.data.fecha} · <span className="tabular-nums">${dosDecimales(
+                      baseEIvaCompra(value.data.compra).base + baseEIvaCompra(value.data.compra).iva)}</span> · Se guarda en Compras al emitir</>
+                  : <>{value.data.fecha} · No está en Kipu</>}
             </p>
           </div>
           <BotonIcono etiqueta="Cambiar el documento" icono={<X size={18} />} onClick={limpiar} />
@@ -374,7 +431,9 @@ export default function DocOrigenSelector({
         abierta={!!manual}
         onCerrar={() => setManual(null)}
         titulo="Documento que no está en Kipu"
-        descripcion={`Los datos tal como salen en el comprobante del ${quien}.`}
+        descripcion={conCompra
+          ? `Los datos tal como salen en la factura del ${quien}. Al emitir la retención, Kipu la guarda en tus compras (para el ATS y el 104).`
+          : `Los datos tal como salen en el comprobante del ${quien}.`}
         pie={<>
           <Boton variante="secundario" onClick={() => setManual(null)}>Cancelar</Boton>
           <Boton onClick={confirmarManual} disabled={!puedeConfirmar}>Usar este documento</Boton>
@@ -449,6 +508,46 @@ export default function DocOrigenSelector({
                 onChange={(e) => setManual({ ...manual, cliente: { ...manual.cliente, email: e.target.value.toLowerCase() } })}
               />
             </Campo>
+
+            {manual.compra && (
+              <>
+                <p className="pt-1 text-xs font-medium text-sutil">Valores de la factura</p>
+                <ChipsFiltro
+                  etiqueta="Tarifa de IVA"
+                  opciones={TARIFAS}
+                  valor={manual.compra.tarifa}
+                  onCambio={(tarifa) => cambiarCompra({ tarifa: tarifa as CompraExterna["tarifa"] })}
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <Campo etiqueta={`Subtotal ${manual.compra.tarifa} %`}>
+                    <Entrada teclado="decimal" prefijo="$" placeholder="0.00" value={manual.compra.baseIva}
+                             onChange={(e) => cambiarCompra({ baseIva: e.target.value.replace(",", ".") })} />
+                  </Campo>
+                  <Campo etiqueta="IVA" ayuda="Se calcula; corrígelo si la factura dice otro">
+                    <Entrada teclado="decimal" prefijo="$" placeholder="0.00" value={manual.compra.iva}
+                             onChange={(e) => cambiarCompra({ iva: e.target.value.replace(",", ".") })} />
+                  </Campo>
+                </div>
+                <Campo etiqueta="Subtotal 0 %" opcional>
+                  <Entrada teclado="decimal" prefijo="$" placeholder="0.00" value={manual.compra.base0}
+                           onChange={(e) => cambiarCompra({ base0: e.target.value.replace(",", ".") })} />
+                </Campo>
+                <Campo etiqueta="Autorización" opcional error={errAutorizacion}
+                       ayuda="La clave de acceso de 49 dígitos o, si es física, la autorización impresa">
+                  <Entrada teclado="numero" maxLength={49} className="font-mono" value={manual.compra.autorizacion}
+                           onChange={(e) => cambiarCompra({ autorizacion: e.target.value.replace(/\D/g, "") })} />
+                </Campo>
+                {(() => {
+                  const { base, iva } = baseEIvaCompra(manual.compra);
+                  return base + iva > 0 && (
+                    <p className="flex justify-between rounded-lg bg-presionado px-3 py-2 text-sm text-texto">
+                      <span>Total de la factura</span>
+                      <span className="font-semibold tabular-nums">${dosDecimales(base + iva)}</span>
+                    </p>
+                  );
+                })()}
+              </>
+            )}
           </div>
         )}
       </Hoja>

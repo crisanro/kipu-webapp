@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import api from "@/lib/api";
 import { Mail, CheckCircle2, RefreshCw } from "lucide-react";
 import { detalleError } from "@/lib/errores";
+import { Girando } from "@/components/ui/Esqueleto";
 
 interface Props {
   tipoAccion:  string;
@@ -129,10 +130,7 @@ export default function PinInput({ tipoAccion, email, onConfirmar, onCancelar, l
             >
               {enviando ? (
                 <>
-                  <div
-                    className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                    style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                  />
+                  <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
                   Enviando...
                 </>
               ) : (
@@ -206,10 +204,7 @@ export default function PinInput({ tipoAccion, email, onConfirmar, onCancelar, l
               >
                 {enviando ? (
                   <>
-                    <div
-                      className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
-                      style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                    />
+                    <Girando tamano="w-3 h-3" />
                     Enviando...
                   </>
                 ) : (
@@ -243,10 +238,7 @@ export default function PinInput({ tipoAccion, email, onConfirmar, onCancelar, l
             >
               {confirmando ? (
                 <>
-                  <div
-                    className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                    style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                  />
+                  <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
                   Verificando...
                 </>
               ) : (

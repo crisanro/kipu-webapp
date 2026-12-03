@@ -8,6 +8,7 @@ import {
   Plus, Save, Power, Pencil, AlertTriangle
 } from "lucide-react";
 import { detalleError } from "@/lib/errores";
+import { Girando } from "@/components/ui/Esqueleto";
 
 interface Props {
   estructura:   any[];
@@ -204,10 +205,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
                       title={estab.is_active ? "Desactivar" : "Activar"}
                     >
                       {toggling === estab.id ? (
-                        <div
-                          className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                          style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                        />
+                        <Girando tamano="w-3.5 h-3.5" />
                       ) : (
                         <Power size={13} />
                       )}
@@ -293,10 +291,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
                         title={punto.is_active ? "Desactivar" : "Activar"}
                       >
                         {toggling === punto.id ? (
-                          <div
-                            className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
-                            style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                          />
+                          <Girando tamano="w-3 h-3" />
                         ) : (
                           <Power size={12} />
                         )}
@@ -384,10 +379,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
               className="flex-1 py-2.5 rounded-lg text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50 bg-acento enabled:hover:bg-acento-hover"
             >
               {saving ? (
-                <div
-                  className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                  style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                />
+                <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
               ) : (
                 <Save size={14} />
               )}
@@ -447,10 +439,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
               className="flex-1 py-2.5 rounded-lg text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50 bg-acento enabled:hover:bg-acento-hover"
             >
               {saving ? (
-                <div
-                  className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                  style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                />
+                <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
               ) : (
                 <Save size={14} />
               )}
@@ -512,10 +501,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
               className="flex-1 py-2.5 rounded-lg text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50 bg-acento enabled:hover:bg-acento-hover"
             >
               {saving ? (
-                <div
-                  className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                  style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                />
+                <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
               ) : (
                 <Save size={14} />
               )}
@@ -564,10 +550,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
               className="flex-1 py-2.5 rounded-lg text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50 bg-acento enabled:hover:bg-acento-hover"
             >
               {saving ? (
-                <div
-                  className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                  style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                />
+                <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
               ) : (
                 <Save size={14} />
               )}
@@ -685,10 +668,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
               className="flex-1 py-2.5 rounded-lg text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50 bg-alerta"
             >
               {saving ? (
-                <div
-                  className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                  style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                />
+                <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
               ) : (
                 <Save size={14} />
               )}

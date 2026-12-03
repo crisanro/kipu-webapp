@@ -16,6 +16,7 @@ import { FALTA_CAPTCHA, useCaptcha } from "@/components/auth/Turnstile";
 import Boton from "@/components/ui/Boton";
 import { Campo, Entrada, EntradaClave } from "@/components/ui/Campo";
 import { URL_PRIVACIDAD, URL_TERMINOS, URL_TRATAMIENTO_DATOS } from "@/lib/config";
+import { esCorreoValido } from "@/lib/identificacion";
 
 /** Enlace a un documento de kipu.ec, en otra pestaña (tocarlo no marca la casilla). */
 function EnlaceLegal({ href, children }: { href: string; children: React.ReactNode }) {
@@ -28,7 +29,6 @@ function EnlaceLegal({ href, children }: { href: string; children: React.ReactNo
 }
 
 const MINIMO = 8;
-const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -53,7 +53,7 @@ export default function RegisterPage() {
   const confirma = useRef<HTMLInputElement>(null);
 
   const tocar = (campo: string) => setTocados(t => ({ ...t, [campo]: true }));
-  const errEmail   = tocados.email   && email && !EMAIL_OK.test(email.trim()) ? "Revisa el correo: no parece válido." : null;
+  const errEmail   = tocados.email   && email && !esCorreoValido(email.trim()) ? "Revisa el correo: no parece válido." : null;
   const errClave   = tocados.clave   && password.length < MINIMO ? `Mínimo ${MINIMO} caracteres.` : null;
   const errConfirm = tocados.confirm && confirm !== password ? "Las contraseñas no coinciden." : null;
 
@@ -67,7 +67,7 @@ export default function RegisterPage() {
     setError("");
     setTocados({ email: true, clave: true, confirm: true });
 
-    if (!EMAIL_OK.test(email.trim()))  { setError("Revisa el correo: no parece válido."); return; }
+    if (!esCorreoValido(email.trim()))  { setError("Revisa el correo: no parece válido."); return; }
     if (password.length < MINIMO)      { setError(`La contraseña debe tener al menos ${MINIMO} caracteres.`); return; }
     if (password !== confirm)          { setError("Las contraseñas no coinciden."); return; }
     if (!aceptaTerminos) {

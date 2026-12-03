@@ -6,10 +6,11 @@
 //     elige el primero).
 //   - Nuevo cliente: en una hoja con campos grandes y el teclado correcto; si en
 //     el buscador se escribió una cédula/RUC o un nombre, la hoja ya lo trae.
+//   - La hoja pide la dirección (opcional): sale en el XML y en el RIDE.
 //   - `proveedor` (liquidación de compra): el SRI no acepta RUC ni consumidor
-//     final, así que no se ofrecen; la hoja pide además la dirección.
+//     final, así que no se ofrecen.
 import { useRef, useEffect, useCallback, useMemo, useState } from "react";
-import { validarIdentificacion } from "@/lib/identificacion";
+import { validarIdentificacion, opcionesTipoId, TECLADO_ID, esCorreoValido } from "@/lib/identificacion";
 import api from "@/lib/api";
 import { Search, User, X, Loader2, Plus, Clock } from "lucide-react";
 import { lookupIdentificacion, useBuscaNombres, textoNombreAMano } from "@/lib/identificacion-lookup";
@@ -18,7 +19,7 @@ import Hoja from "@/components/ui/Hoja";
 import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import ChipsFiltro from "@/components/ui/ChipsFiltro";
-import { Campo, Entrada, type Teclado } from "@/components/ui/Campo";
+import { Campo, Entrada } from "@/components/ui/Campo";
 import { cn } from "@/components/ui/cn";
 
 export interface Cliente {
@@ -34,7 +35,7 @@ export interface ClienteNuevo {
   identificacion:          string;
   razon_social:            string;
   email:                   string;
-  direccion?:              string;   // solo proveedor (liquidación)
+  direccion?:              string;
 }
 interface Props {
   clienteSelected:           Cliente | null;
@@ -49,17 +50,10 @@ interface Props {
   proveedor?:                boolean;
 }
 
-const TIPOS_ID = [
-  { valor: "05", etiqueta: "Cédula" },
-  { valor: "04", etiqueta: "RUC" },
-  { valor: "06", etiqueta: "Pasaporte" },
-  { valor: "08", etiqueta: "Exterior" },
-];
+const TIPOS_ID = opcionesTipoId(["05", "04", "06", "08"]);
 const TIPOS_ID_PROVEEDOR = TIPOS_ID.filter(t => t.valor !== "04");
 // La liquidación no acepta RUC ni consumidor final
 const NO_PROVEEDOR = ["04", "07"];
-const TECLADO_ID: Record<string, Teclado> = { "04": "ruc", "05": "cedula", "06": "pasaporte", "08": "pasaporte" };
-const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ── Clientes recientes (en este dispositivo, por empresa) ─────────────────────
 const MAX_RECIENTES = 5;
@@ -82,12 +76,11 @@ function recordarCliente(empresaId: IdEmpresa, proveedor: boolean, c: Cliente) {
 function borradorDesde(query: string, proveedor: boolean): ClienteNuevo {
   const q = query.trim();
   const digitos = q.replace(/\D/g, "");
-  const extra = proveedor ? { direccion: "" } : {};
   if (digitos && digitos === q.replace(/[\s-]/g, "")) {
     const tipo = digitos.length === 13 && !proveedor ? "04" : "05";
-    return { tipo_identificacion_sri: tipo, identificacion: digitos, razon_social: "", email: "", ...extra };
+    return { tipo_identificacion_sri: tipo, identificacion: digitos, razon_social: "", email: "", direccion: "" };
   }
-  return { tipo_identificacion_sri: "05", identificacion: "", razon_social: q.toUpperCase(), email: "", ...extra };
+  return { tipo_identificacion_sri: "05", identificacion: "", razon_social: q.toUpperCase(), email: "", direccion: "" };
 }
 
 // ── Componente ───────────────────────────────────────────────────────────────
@@ -126,7 +119,7 @@ export default function ClienteSelector({
   const validacion = borrador
     ? validarIdentificacion(borrador.tipo_identificacion_sri, borrador.identificacion)
     : { ok: false, error: "" };
-  const emailInvalido = !!borrador?.email && !EMAIL_OK.test(borrador.email);
+  const emailInvalido = !!borrador?.email && !esCorreoValido(borrador.email);
   const puedeConfirmar =
     !!borrador?.razon_social.trim() &&
     (validacion.ok || borrador?.identificacion === "") &&
@@ -208,7 +201,7 @@ export default function ClienteSelector({
   const confirmarNuevo = () => {
     if (!borrador || !puedeConfirmar) return;
     onClienteNuevo({ ...borrador, email: borrador.email.trim().toLowerCase(),
-                     ...(proveedor ? { direccion: (borrador.direccion ?? "").trim() } : {}) });
+                     direccion: (borrador.direccion ?? "").trim() });
     setBorrador(null);
     setQuery("");
     setResults([]);
@@ -367,14 +360,13 @@ export default function ClienteSelector({
                 onChange={(e) => setBorrador({ ...borrador, razon_social: e.target.value.toUpperCase() })}
               />
             </Campo>
-            {proveedor && (
-              <Campo etiqueta="Dirección" opcional>
-                <Entrada
-                  value={borrador.direccion ?? ""}
-                  onChange={(e) => setBorrador({ ...borrador, direccion: e.target.value })}
-                />
-              </Campo>
-            )}
+            <Campo etiqueta="Dirección" opcional>
+              <Entrada
+                value={borrador.direccion ?? ""}
+                maxLength={300}
+                onChange={(e) => setBorrador({ ...borrador, direccion: e.target.value })}
+              />
+            </Campo>
             <Campo etiqueta="Correo" opcional ayuda="Ahí le llega su comprobante." error={emailInvalido ? "Correo inválido." : null}>
               <Entrada
                 teclado="email"

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import api from "@/lib/api";
 import { ArrowLeft, Bell, Send, CheckCircle2, Users, User } from "lucide-react";
 import { detalleError } from "@/lib/errores";
+import { Girando } from "@/components/ui/Esqueleto";
 
 const TIPOS = [
   { value: "SISTEMA",     label: "Sistema",     color: "var(--kipu-info)", bg: "color-mix(in srgb, var(--kipu-info) 10%, transparent)" },
@@ -338,10 +339,7 @@ function Notificaciones() {
         >
           {enviando ? (
             <>
-              <div
-                className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-              />
+              <Girando color="#FFFFFF" />
               Enviando...
             </>
           ) : (

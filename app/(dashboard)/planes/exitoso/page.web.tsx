@@ -9,6 +9,7 @@ import {
   FileText, Sparkles, KeyRound,
 } from "lucide-react";
 import { INCLUYE_AL_DIA, INCLUYE_PRO } from "@/lib/planes";
+import { Girando } from "@/components/ui/Esqueleto";
 
 export default function PagoExitosoPage() {
   const params  = useSearchParams();
@@ -150,10 +151,7 @@ export default function PagoExitosoPage() {
             >
               {loading ? (
                 <div className="flex items-center gap-2 text-sm text-sutil">
-                  <div
-                    className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                    style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                  />
+                  <Girando tamano="w-3.5 h-3.5" />
                   Confirmando tu pago con el banco...
                 </div>
               ) : estado === "demora" ? (
@@ -178,10 +176,7 @@ export default function PagoExitosoPage() {
             >
               {loading ? (
                 <div className="flex items-center gap-2 text-sm text-sutil">
-                  <div
-                    className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                    style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                  />
+                  <Girando tamano="w-3.5 h-3.5" />
                   Confirmando tu pago con el banco...
                 </div>
               ) : estado === "confirmado" ? (

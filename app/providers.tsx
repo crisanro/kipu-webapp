@@ -16,6 +16,7 @@ import { ProveedorAvisos } from "@/components/ui/Avisos";
 import { ProveedorConfirmar } from "@/components/ui/Confirmar";
 import PuenteNativo from "@/components/shell/PuenteNativo";
 import { ES_APP_NATIVA, guardarParaExtension } from "@/lib/plataforma";
+import { Girando } from "@/components/ui/Esqueleto";
 
 // Todo lo demás requiere sesión. Lista de públicas (y no de protegidas) para
 // que una pantalla nueva quede protegida por defecto.
@@ -233,8 +234,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   } else if (!listo && !contenido) {
     pantalla = (
       <div className="h-screen flex items-center justify-center bg-fondo">
-        <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-             style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }} />
+        <Girando tamano="w-8 h-8" color="var(--kipu-accent)" />
       </div>
     );
   } else {

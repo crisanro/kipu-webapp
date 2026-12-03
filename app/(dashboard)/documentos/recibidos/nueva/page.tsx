@@ -170,7 +170,6 @@ export default function NuevaRecibidaPage() {
       {/* Contenido del tab activo */}
       {tab === "xml" && (
         <TabXML
-          empresa     = {empresa}
           error       = {error}
           setError    = {setError}
           dragging    = {dragging}

@@ -13,6 +13,7 @@ import {
 import { enlaceWhatsAppA } from "@/lib/soporte";
 import { useCopiar } from "@/lib/useCopiar";
 import { useModoSeguro } from "@/components/admin/ModoSeguro";
+import { esCorreoValido } from "@/lib/identificacion";
 
 // ── Estados del embudo ─────────────────────────────────────────────────────────
 const ESTADOS: Record<string, { label: string; desc: string; color: string }> = {
@@ -29,8 +30,6 @@ const ESTADOS: Record<string, { label: string; desc: string; color: string }> = 
   activo:        { label: "Activo",              color: "var(--kipu-success)",
                    desc: "Cuenta verificada y con empresa." },
 };
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const fmtFecha = (iso?: string | null) =>
   iso
@@ -182,7 +181,7 @@ export default function AdminSoportePage() {
   const buscar = () => {
     const valor = termino.trim();
     if (valor.length < 2) return;
-    if (EMAIL_RE.test(valor)) {
+    if (esCorreoValido(valor)) {
       setLista(null);
       cargarDetalle(valor);
     } else {
@@ -240,7 +239,7 @@ export default function AdminSoportePage() {
   const cambiarCorreo = async () => {
     if (!resultado) return;
     const nuevo = nuevoEmail.trim().toLowerCase();
-    if (!EMAIL_RE.test(nuevo)) { setError("El correo nuevo no es válido."); return; }
+    if (!esCorreoValido(nuevo)) { setError("El correo nuevo no es válido."); return; }
     if (nuevo === resultado.email) { setError("El correo nuevo es igual al actual."); return; }
     if (emailMotivo.trim().length < 5) { setError("Escribe un motivo (mínimo 5 caracteres)."); return; }
 
@@ -645,7 +644,7 @@ export default function AdminSoportePage() {
                       type="button"
                       onClick={cambiarCorreo}
                       disabled={
-                        !EMAIL_RE.test(nuevoEmail.trim()) ||
+                        !esCorreoValido(nuevoEmail.trim()) ||
                         emailMotivo.trim().length < 5 ||
                         accion === "cambiar-email"
                       }
@@ -653,7 +652,7 @@ export default function AdminSoportePage() {
                       style={{
                         background: "var(--kipu-accent)",
                         opacity:
-                          !EMAIL_RE.test(nuevoEmail.trim()) ||
+                          !esCorreoValido(nuevoEmail.trim()) ||
                           emailMotivo.trim().length < 5 ||
                           accion === "cambiar-email"
                             ? 0.5 : 1,

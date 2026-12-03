@@ -303,6 +303,7 @@ export default function NuevaFacturaPage() {
         nombre:         clienteNuevo.razon_social,
         identificacion: clienteNuevo.identificacion,
         email:          clienteNuevo.email,
+        ...(clienteNuevo.direccion ? { direccion: clienteNuevo.direccion } : {}),
       } : undefined,
 
       items: itemsParaEnviar(items, { catalogo: true }),

@@ -14,6 +14,7 @@ import {
 import { dosDecimales } from "@/lib/dinero";
 import { URL_TERMINOS } from "@/lib/config";
 import { INCLUYE_PRO, INCLUYE_AL_DIA, SISTEMA_AL_DIA, GRATIS_INCLUYE, GRATIS_NO_INCLUYE } from "@/lib/planes";
+import { Girando } from "@/components/ui/Esqueleto";
 
 interface EstadoSub {
   plan:                 string;
@@ -235,10 +236,7 @@ export default function PlanesPage() {
           className="p-2 rounded-lg transition-colors disabled:opacity-40 border border-borde text-sutil enabled:hover:text-texto enabled:hover:bg-texto/5"
         >
           {loading ? (
-            <div
-              className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-            />
+            <Girando />
           ) : (
             <RefreshCw size={16} />
           )}
@@ -247,10 +245,7 @@ export default function PlanesPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <div
-            className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-          />
+          <Girando tamano="w-8 h-8" color="var(--kipu-accent)" />
         </div>
       ) : (
         <>
@@ -452,10 +447,7 @@ export default function PlanesPage() {
                       className="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium transition-colors disabled:opacity-50 bg-acento enabled:hover:bg-acento-hover"
                     >
                       {abriendo ? (
-                        <div
-                          className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                          style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                        />
+                        <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
                       ) : (
                         <CreditCard size={14} />
                       )}
@@ -480,10 +472,7 @@ export default function PlanesPage() {
                         }}
                       >
                         {cancelando ? (
-                          <div
-                            className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                            style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                          />
+                          <Girando tamano="w-3.5 h-3.5" />
                         ) : null}
                         Cancelar al vencer
                       </button>
@@ -609,7 +598,7 @@ export default function PlanesPage() {
                                disabled:opacity-50 disabled:hover:bg-transparent disabled:active:scale-100"
                   >
                     {pagando === "pro" ? (
-                      <div className="w-4 h-4 border-2 border-[var(--kipu-accent)] border-t-transparent rounded-full animate-spin" />
+                      <Girando color="var(--kipu-accent)" />
                     ) : (
                       <CreditCard size={16} />
                     )}
@@ -751,10 +740,7 @@ export default function PlanesPage() {
                             className="w-full py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 bg-alerta text-superficie"
                           >
                             {pagando === `cred_${p.id}` ? (
-                              <div
-                                className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
-                                style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                              />
+                              <Girando tamano="w-3 h-3" />
                             ) : (
                               <Zap size={12} />
                             )}

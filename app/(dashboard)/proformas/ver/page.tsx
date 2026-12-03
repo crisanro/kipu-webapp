@@ -9,7 +9,7 @@ import { DetalleNoDisponible } from "@/components/ui/Vacio";
 import TirarParaRefrescar from "@/components/ui/TirarParaRefrescar";
 import { EsqueletoDetalle } from "@/components/ui/Esqueleto";
 import { InsigniaEstado } from "@/components/ui/InsigniaEstado";
-import { etiquetaPeriodo } from "@/components/ui/PeriodoFechas";
+import { fechaLegible } from "@/components/ui/PeriodoFechas";
 import { rutas } from "@/lib/rutas";
 import { useLista } from "@/lib/useLista";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
@@ -28,7 +28,7 @@ import { etiquetaIva } from "@/lib/iva";
 import { dejarParaFactura } from "@/lib/prefill";
 import { useCopiar } from "@/lib/useCopiar";
 
-const fecha = (f?: string | null) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? etiquetaPeriodo(f, f) : f || "");
+const fecha = (f?: string | null) => fechaLegible(f);
 
 // /proformas/ver?id=… (antes /proformas/[id]; ver lib/rutas.ts)
 export default function DetalleProformaPage() {

@@ -8,6 +8,7 @@ import { usePermiso } from "@/hooks/usePermiso";
 import SinAcceso from "@/components/SinAcceso";
 import Checklist from "@/components/Checklist";
 import { useSalud } from "@/hooks/useSalud";
+import { Girando } from "@/components/ui/Esqueleto";
 
 export default function EstructuraPage() {
   const puedeVer = usePermiso(["emitir", "estructura"]);
@@ -63,10 +64,7 @@ function EstructuraContenido() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <div
-            className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-          />
+          <Girando tamano="w-8 h-8" color="var(--kipu-accent)" />
         </div>
       ) : (
         <TabEstructura

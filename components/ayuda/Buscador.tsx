@@ -9,9 +9,7 @@ import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import type { ArticuloAyuda, Categoria } from "@/content/ayuda/articulos";
 import TarjetaArticulo from "./TarjetaArticulo";
-
-const normalizar = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+import { normalizar } from "@/lib/comandos";
 
 export default function Buscador({ articulos, categorias }: { articulos: ArticuloAyuda[]; categorias: Categoria[] }) {
   const [q, setQ] = useState("");
