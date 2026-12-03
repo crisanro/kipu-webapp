@@ -455,13 +455,14 @@ export default function FacturasRecibidasPage() {
         </div>
       )}
 
-      {/* Con la IA: sin la descripción del negocio clasifica peor (o nada, sin la actividad del RUC) */}
+      {/* Con la IA: sin el negocio contado (descripción o qué compra) no se clasifica nada
+          (sin_contexto); con solo lo que compra, se pide la descripción para clasificar mejor */}
       {ia?.activa && ia.falta_descripcion && (
         <div className="flex items-start gap-3 rounded-xl border border-info/20 bg-info-suave p-3 text-sm">
           <Sparkles size={16} className="mt-0.5 shrink-0 text-info" aria-hidden />
           <p className="min-w-0 flex-1 text-texto">
             {ia.sin_contexto
-              ? "Cuéntanos a qué se dedica tu negocio para que Kipu clasifique tus compras con IA."
+              ? "Tus compras no se están clasificando con IA: cuéntanos a qué se dedica tu negocio y Kipu las clasifica."
               : "Cuéntanos a qué se dedica tu negocio: así Kipu clasifica mejor tus compras con IA."}
           </p>
           <Link href={RUTA_DESCRIBIR_NEGOCIO} className="shrink-0 font-medium text-acento underline">Completar</Link>
