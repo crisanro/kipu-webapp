@@ -30,10 +30,9 @@ import { InputDecimal } from "../components/HojaItem";
 import PorcentajeRetencion, { MotivoOtroPorcentaje, MOTIVO_MINIMO } from "./components/PorcentajeRetencion";
 import { genId } from "../components/ItemsEditor";
 import { useEmision } from "../components/useEmision";
-import { getPaisesOrdenados } from "@/lib/catalogos/paises-sri";
 import {
-  fechaCatalogo, obtenerCatalogoRetenciones, type CatalogoRetenciones,
-  MAS_USADOS_RESIDENTES, MAS_USADOS_NO_RESIDENTES,
+  fechaCatalogo, obtenerCatalogoRetenciones, type CatalogoRetenciones, type Pais,
+  MAS_USADOS_RESIDENTES, MAS_USADOS_NO_RESIDENTES, PAISES_FRECUENTES, ordenarPaises,
 } from "@/lib/catalogos/retenciones";
 import { formatoPeriodo } from "@/lib/teclado";
 import { MESES } from "@/lib/fecha";
@@ -94,6 +93,7 @@ interface CatalogoUI {
   iva:          OpcionRet[];
   isd:          OpcionRet[];
   sustento:     { value: string; label: string }[];
+  paises:       Pais[];          // Tabla 16; los frecuentes primero
 }
 
 // Renta, pago a residentes (respaldo)
@@ -171,6 +171,7 @@ const RESPALDO: CatalogoUI = {
   iva:          RESPALDO_IVA,
   isd:          RESPALDO_ISD,
   sustento:     RESPALDO_SUSTENTO,
+  paises:       PAISES_FRECUENTES,
 };
 
 // Pone primero el código sugerido por defecto (303 local, 501 exterior)
@@ -210,6 +211,7 @@ function catalogoUI(c: CatalogoRetenciones): CatalogoUI {
     iva:          iva.length      ? iva      : RESPALDO.iva,
     isd:          isd.length      ? isd      : RESPALDO.isd,
     sustento:     sustento.length ? sustento : RESPALDO.sustento,
+    paises:       c.paises.length ? ordenarPaises(c.paises) : RESPALDO.paises,
   };
 }
 
@@ -412,9 +414,6 @@ export default function NuevaRetPage() {
   const enProduccion  = empresa?.ambiente === 2 && !sandboxActivo;
   // Activar las retenciones es de quien configura la empresa (mismo permiso que Configuración)
   const puedeConfigurar = usePermiso("configuracion");
-
-  // Lista de países ordenada desde el módulo externo
-  const paisesOrdenados = getPaisesOrdenados();
 
   // Envío: clave anti-duplicados, error, uso justo, plan requerido y resultado
   const em = useEmision();
@@ -959,7 +958,7 @@ export default function NuevaRetPage() {
                 <Campo etiqueta="País del pago">
                   <Selector value={paisEfecPago} onChange={e => setPaisEfecPago(e.target.value)}>
                     <option value="">Elige el país…</option>
-                    {paisesOrdenados.map(p => (
+                    {catalogo.paises.map(p => (
                       <option key={p.codigo} value={p.codigo}>{p.codigo} · {p.nombre}</option>
                     ))}
                   </Selector>
