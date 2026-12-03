@@ -13,6 +13,7 @@ import SeccionRetenciones  from "../_components/SeccionRetenciones";
 import ResumenImpositivo   from "../_components/ResumenImpositivo";
 import DocumentosIncluidos from "../_components/DocumentosIncluidos";
 import EstadoBadge         from "../_components/EstadoBadge";
+import RevisionIa          from "../_components/RevisionIa";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { detalleError } from "@/lib/errores";
 import { montoEC, numeroEC } from "@/lib/dinero";
@@ -468,6 +469,9 @@ function ReporteATS({ periodo }: { periodo: string }) {
           </p>
         </div>
       )}
+
+      {/* Revisión con IA: Kipu arma el anexo, la IA solo explica y revisa las retenciones (a pedido) */}
+      {!esDemo && <RevisionIa tipo="ATS" periodo={periodo} />}
 
       {/* Preguntas */}
       {reporte?.preguntas && (
