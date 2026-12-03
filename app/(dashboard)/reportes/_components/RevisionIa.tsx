@@ -49,9 +49,11 @@ interface Revision {
   explicacion:     { texto: string; cifras: Cifra[] }[];
   observaciones:   Observacion[];
   creada:          string | null;
-  desactualizada:  boolean;
+  sin_cambios?:    boolean;   // se pidió otra vez y nada cambió: es la misma (no se volvió a pagar)
 }
-interface Estado { disponible: boolean; motivo?: string; revision?: Revision | null }
+// Abrir el reporte no recalcula nada en el backend: si los datos cambiaron se sabe al
+// pedirla otra vez ("Volver a revisar" está siempre que haya una guardada).
+interface Estado { disponible: boolean; motivo?: string | null; revision?: Revision | null }
 
 const TEXTOS = {
   IVA: { ruta: "iva", intro: "La IA explica tu mes y señala qué conviene revisar antes de declarar." },
@@ -99,7 +101,7 @@ export default function RevisionIa({ tipo, periodo }: { tipo: "IVA" | "ATS"; per
     }
   };
 
-  const puedePedir = estado.disponible && (!rev || rev.desactualizada);
+  const puedePedir = estado.disponible;
 
   return (
     <section className="space-y-3 rounded-xl border border-info/20 bg-info-suave p-4" aria-label="Revisión con IA">
@@ -110,7 +112,8 @@ export default function RevisionIa({ tipo, periodo }: { tipo: "IVA" | "ATS"; per
           <p className="mt-0.5 text-xs text-sutil">{intro} Los valores los calcula Kipu.</p>
         </div>
         {puedePedir && (
-          <Boton tamano="sm" onClick={() => void revisar()} cargando={revisando} icono={<Sparkles size={14} />}>
+          <Boton tamano="sm" variante={rev ? "secundario" : undefined} onClick={() => void revisar()}
+                 cargando={revisando} icono={<Sparkles size={14} />}>
             {rev ? "Volver a revisar" : "Revisar con IA"}
           </Boton>
         )}
@@ -118,9 +121,9 @@ export default function RevisionIa({ tipo, periodo }: { tipo: "IVA" | "ATS"; per
 
       {error && <p className="text-xs text-peligro" role="alert">{error}</p>}
       {estado.motivo && <p className="text-xs text-sutil">{estado.motivo}</p>}
-      {rev?.desactualizada && estado.disponible && (
+      {rev?.sin_cambios && (
         <p className="text-xs font-medium text-texto">
-          Tus ventas, compras o retenciones cambiaron desde esta revisión: vuelve a revisar para verla al día.
+          Tus datos no cambiaron desde la última revisión: es la misma.
         </p>
       )}
 
