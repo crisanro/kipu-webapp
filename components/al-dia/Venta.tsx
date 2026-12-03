@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { hoyEC, MESES } from "@/lib/fecha";
+import { diaVencimiento } from "@/content/datos-tributarios";
 import { EtiquetaEjemplo } from "@/components/EjemploPro";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { dolares } from "@/lib/dinero";
@@ -109,12 +110,8 @@ export function ListaPreguntas({ preguntas }: { preguntas: [string, string][] })
 }
 
 // ── Calendario del SRI: el día de vencimiento sale del noveno dígito del RUC ──
-const DIA_POR_DIGITO: Record<string, number> = {
-  "1": 10, "2": 12, "3": 14, "4": 16, "5": 18, "6": 20, "7": 22, "8": 24, "9": 26, "0": 28,
-};
-function diaVencimiento(ruc?: string | null): number {
-  return DIA_POR_DIGITO[ruc?.[8] ?? ""] ?? 28;
-}
+// (la tabla está en content/datos-tributarios). Se muestra el día exacto aunque caiga
+// en fin de semana: el SRI lo corre al lunes, pero preferimos que declaren antes.
 
 interface Periodo { nombre: string; vence: Date; cerrado: boolean }
 
@@ -122,7 +119,7 @@ interface Periodo { nombre: string; vence: Date; cerrado: boolean }
 function calendario(ruc: string | null | undefined, semestral: boolean) {
   const [y, m, d] = hoyEC().split("-").map(Number);
   const hoy = new Date(y, m - 1, d);
-  const dia = diaVencimiento(ruc);
+  const dia = diaVencimiento(ruc ?? "") ?? 28;
   const lista: Periodo[] = [];
   if (semestral) {
     // 1.er semestre se declara en julio; el 2.º, en enero del año siguiente
