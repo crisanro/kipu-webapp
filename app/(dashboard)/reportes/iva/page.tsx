@@ -25,6 +25,7 @@ import { detalleError } from "@/lib/errores";
 import { montoEC } from "@/lib/dinero";
 import { ModalConfirmar } from "@/components/DeclaracionWidget";
 import { MESES } from "@/lib/fecha";
+import { Girando } from "@/components/ui/Esqueleto";
 
 /** "2026-10-26" → "26 de octubre de 2026" sin pasar por Date */
 function fechaLarga(ymd?: string) {
@@ -131,10 +132,7 @@ function ReporteIVA({ periodo }: { periodo: string }) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center space-y-3">
-          <div
-            className="w-7 h-7 border-2 border-t-transparent rounded-full animate-spin mx-auto"
-            style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-          />
+          <Girando tamano="w-7 h-7" color="var(--kipu-accent)" className="mx-auto" />
           <p className="text-sm text-sutil">Calculando casilleros...</p>
         </div>
       </div>
@@ -300,10 +298,7 @@ function ReporteIVA({ periodo }: { periodo: string }) {
             }}
           >
             {regenerando ? (
-              <div
-                className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-              />
+              <Girando tamano="w-3.5 h-3.5" />
             ) : (
               <RefreshCw size={13} />
             )}
@@ -484,10 +479,7 @@ function ReporteIVA({ periodo }: { periodo: string }) {
           >
             {marcando ? (
               <>
-                <div
-                  className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                  style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                />
+                <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
                 Marcando...
               </>
             ) : (

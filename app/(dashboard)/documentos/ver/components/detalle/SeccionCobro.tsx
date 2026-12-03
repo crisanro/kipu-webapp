@@ -13,6 +13,7 @@ import Seccion from "@/components/ui/Seccion";
 import Boton from "@/components/ui/Boton";
 import { detalleError } from "@/lib/errores";
 import { ESTADOS_COBRO, FORMAS_COBRO } from "@/lib/estados";
+import { Girando } from "@/components/ui/Esqueleto";
 
 // Estado de cobro (FAC, LIQ, NDB autorizadas) con edición inline.
 export default function SeccionCobro({ factura, onRecargar }: { factura: FacturaBase; onRecargar: () => void }) {
@@ -185,10 +186,7 @@ export default function SeccionCobro({ factura, onRecargar }: { factura: Factura
                   className="flex-1 py-2 rounded-lg text-white text-xs font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50 bg-acento enabled:hover:bg-acento-hover"
                 >
                   {guardandoCobro ? (
-                    <div
-                      className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
-                      style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                    />
+                    <Girando tamano="w-3 h-3" color="#FFFFFF" />
                   ) : (
                     "Guardar"
                   )}

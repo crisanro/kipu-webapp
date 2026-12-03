@@ -4,6 +4,7 @@ import { dosDecimales } from "@/lib/dinero";
 import Link from "next/link";
 import AccionesUsoJusto from "./AccionesUsoJusto";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
+import { Girando } from "@/components/ui/Esqueleto";
 
 interface Totales {
   subtotal:    number;
@@ -197,10 +198,7 @@ export default function ResumenTotales({
       >
         {submitting ? (
           <>
-            <div
-              className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-            />
+            <Girando color="#FFFFFF" />
             {textoBoton ? "Creando..." : "Emitiendo..."}
           </>
         ) : textoBoton ? (

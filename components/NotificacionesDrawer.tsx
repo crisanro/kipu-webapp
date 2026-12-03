@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { EVENTO_NOTIF } from "@/lib/notifications";
 import { rutaInterna } from "@/lib/rutas";
+import { Girando } from "@/components/ui/Esqueleto";
 
 const NOTIF_URL     = "/api/v1/app/notificaciones";
 
@@ -215,10 +216,7 @@ export function NotificacionesDrawer({
                 title="Marcar todas como leídas"
               >
                 {loading ? (
-                  <div
-                    className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
-                    style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                  />
+                  <Girando tamano="w-3 h-3" />
                 ) : (
                   <CheckCheck size={13} />
                 )}
@@ -239,10 +237,7 @@ export function NotificacionesDrawer({
         <div className="flex-1 overflow-y-auto">
           {loading ? (
             <div className="flex items-center justify-center h-full">
-              <div
-                className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-              />
+              <Girando tamano="w-6 h-6" color="var(--kipu-accent)" />
             </div>
           ) : notificaciones.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-6">

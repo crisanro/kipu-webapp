@@ -12,6 +12,7 @@ import { hoyEC } from "@/lib/fecha";
 import { formatoNumeroDoc } from "@/lib/teclado";
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
+import { Girando } from "@/components/ui/Esqueleto";
 
 interface LineaRetencion {
   tipo:            string; // "1"=Renta "2"=IVA "6"=ISD
@@ -717,10 +718,7 @@ export default function TabFisico({ suscripcionActiva, onDone }: Props) {
       >
         {saving ? (
           <>
-            <div
-              className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-            />
+            <Girando color="#FFFFFF" />
             Guardando...
           </>
         ) : (

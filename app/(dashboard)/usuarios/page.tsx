@@ -5,6 +5,7 @@ import { UserCog } from "lucide-react";
 import TabUsuarios from "@/components/configuracion/TabUsuarios";
 import { usePermiso } from "@/hooks/usePermiso";
 import SinAcceso from "@/components/SinAcceso";
+import { Girando } from "@/components/ui/Esqueleto";
 
 export default function UsuariosPage() {
   const puedeVer = usePermiso("usuarios");
@@ -20,10 +21,7 @@ function UsuariosContenido() {
   if (!empresa) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div
-          className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-          style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-        />
+        <Girando tamano="w-6 h-6" color="var(--kipu-accent)" />
       </div>
     );
   }

@@ -10,6 +10,7 @@ import {
 import api from "@/lib/api";
 import { Search, Plus, Trash2, Camera, ChevronRight } from "lucide-react";
 import HojaItem, { InputDecimal } from "./HojaItem";
+import { Girando } from "@/components/ui/Esqueleto";
 
 const BarcodeScanner = lazy(() => import("@/components/BarcodeScanner"));
 
@@ -353,10 +354,7 @@ export default function ItemsEditor({ items, onChange }: Props) {
             className="w-full pl-9 pr-10 py-2 rounded-lg text-sm transition-colors focus:outline-none bg-superficie border border-borde text-texto focus:border-acento"
           />
           {productoLoading ? (
-            <div
-              className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin absolute right-3 top-1/2 -translate-y-1/2"
-              style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-            />
+            <Girando tamano="w-3.5 h-3.5" color="var(--kipu-accent)" className="absolute right-3 top-1/2 -translate-y-1/2" />
           ) : (
             <button
               type="button"

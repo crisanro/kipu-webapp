@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
+import { Girando } from "@/components/ui/Esqueleto";
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 export interface ItemDetalle {
@@ -233,10 +234,7 @@ export default function ReviewXML({ parsed, xmlFile, onBack, onDone, suscripcion
                 className="w-full px-3 py-2.5 rounded-lg text-sm transition-colors focus:outline-none bg-superficie border border-borde text-texto focus:border-acento"
               />
               {vinculoLoading && (
-                <div
-                  className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-                />
+                <Girando tamano="w-3.5 h-3.5" color="var(--kipu-accent)" className="absolute right-3 top-1/2 -translate-y-1/2" />
               )}
               {vinculoResults.length > 0 && (
                 <div
@@ -414,10 +412,7 @@ export default function ReviewXML({ parsed, xmlFile, onBack, onDone, suscripcion
       >
         {saving ? (
           <>
-            <div
-              className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-            />
+            <Girando color="#FFFFFF" />
             Guardando...
           </>
         ) : (
