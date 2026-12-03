@@ -4,7 +4,6 @@ import { Upload } from "lucide-react";
 import { DocParseado } from "./ReviewXML";
 
 interface Props {
-  empresa:     any;
   onParsed:    (parsed: DocParseado, file: File) => void;
   error:       string;
   setError:    (e: string) => void;
@@ -21,6 +20,7 @@ const TIPO_COLOR: Record<string, { color: string; bg: string }> = {
 
 const TIPOS: Record<string, [string, string]> = {
   factura:              ["FAC", "01"],
+  liquidacionCompra:    ["LIQ", "03"],
   notaCredito:          ["NCR", "04"],
   notaDebito:           ["NDB", "05"],
   comprobanteRetencion: ["RET", "07"],
@@ -127,7 +127,7 @@ function parsearXMLFrontend(xmlText: string): DocParseado {
   };
 }
 
-export default function TabXML({ empresa, onParsed, error, setError, dragging, setDragging }: Props) {
+export default function TabXML({ onParsed, error, setError, dragging, setDragging }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const procesarArchivo = useCallback((file: File) => {
@@ -140,29 +140,15 @@ export default function TabXML({ empresa, onParsed, error, setError, dragging, s
       try {
         const xmlText = e.target?.result as string;
         const result  = parsearXMLFrontend(xmlText);
-
-        // Validar RUC
-        if (empresa?.ruc) {
-          const rucComprador = xmlText.match(/<identificacionComprador>(\d+)<\/identificacionComprador>/)?.[1] || "";
-          const rucSujetoRet = xmlText.match(/<identificacionSujetoRetenido>(\d+)<\/identificacionSujetoRetenido>/)?.[1] || "";
-          const rucTarget    = rucComprador || rucSujetoRet;
-          if (rucTarget && rucTarget !== empresa.ruc) {
-            setError(`Este documento no está dirigido a tu RUC (${empresa.ruc}).`); return;
-          }
-        }
-
-        // Rechazar LIQ
-        if (result.tipo_doc === "LIQ") {
-          setError("Las liquidaciones de compra no se registran como documentos recibidos."); return;
-        }
-
+        // A nombre de quién está (RUC, o la cédula de la persona natural) lo revisa
+        // el backend al registrar: recibidas.es_de_la_empresa es la única regla.
         onParsed(result, file);
       } catch {
         setError("No se pudo leer el XML. Verifica que sea válido.");
       }
     };
     reader.readAsText(file, "UTF-8");
-  }, [empresa, onParsed, setError]);
+  }, [onParsed, setError]);
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault(); setDragging(false);
