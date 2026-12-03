@@ -12,6 +12,7 @@ import {
   ChevronUp, Check, X, AlertCircle
 } from "lucide-react";
 import { detalleError } from "@/lib/errores";
+import { esCorreoValido } from "@/lib/identificacion";
 
 interface Props {
   empresaId: number;
@@ -48,7 +49,7 @@ const PERMISOS_POR_ROL: Record<string, Record<string, boolean>> = {
 };
 
 function validarEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  return esCorreoValido(email);
 }
 
 export default function TabUsuarios({ empresaId }: Props) {

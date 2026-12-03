@@ -23,7 +23,7 @@ import { InsigniaEstado } from "@/components/ui/InsigniaEstado";
 import { Campo, Entrada, Selector } from "@/components/ui/Campo";
 import { useConfirmar } from "@/components/ui/Confirmar";
 import { useAvisos } from "@/components/ui/Avisos";
-import { etiquetaPeriodo } from "@/components/ui/PeriodoFechas";
+import { fechaLegible } from "@/components/ui/PeriodoFechas";
 import { cn } from "@/components/ui/cn";
 import {
   ArrowLeft, Save, Ban, AlertTriangle, Wallet, Calendar, FileText,
@@ -33,7 +33,7 @@ import { detalleError } from "@/lib/errores";
 import { dolares } from "@/lib/dinero";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
-const fecha = (f?: string | null) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? etiquetaPeriodo(f, f) : f || "");
+const fecha = (f?: string | null) => fechaLegible(f);
 
 const ESTADOS: Record<string, { etiqueta: string; tono: TonoEstado }> = {
   PENDIENTE: { etiqueta: "Pendiente", tono: "alerta" },

@@ -15,9 +15,10 @@ import Hoja from "@/components/ui/Hoja";
 import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import ChipsFiltro from "@/components/ui/ChipsFiltro";
-import { Campo, Entrada, type Teclado } from "@/components/ui/Campo";
+import { Campo, Entrada } from "@/components/ui/Campo";
 import { cn } from "@/components/ui/cn";
 import { dosDecimales, r2 } from "@/lib/dinero";
+import { opcionesTipoId, TECLADO_ID } from "@/lib/identificacion";
 
 export interface DocOrigenKipu {
   id:             string;
@@ -87,14 +88,7 @@ const TODOS_TIPOS_COD = [
   { valor: "05", etiqueta: "Nota de débito",        tipos: ["NDB"], corto: "NDB" },
 ];
 
-const TIPOS_ID = [
-  { valor: "04", etiqueta: "RUC"       },
-  { valor: "05", etiqueta: "Cédula"    },
-  { valor: "06", etiqueta: "Pasaporte" },
-  { valor: "08", etiqueta: "Exterior"  },
-];
-
-const TECLADO_ID: Record<string, Teclado> = { "04": "ruc", "05": "cedula", "06": "pasaporte", "08": "pasaporte" };
+const TIPOS_ID = opcionesTipoId();
 
 const TIPO_DOC_LABEL: Record<string, string> = {
   FAC: "factura",

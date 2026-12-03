@@ -18,7 +18,7 @@ import TirarParaRefrescar from "@/components/ui/TirarParaRefrescar";
 import { EsqueletoFilas, EsqueletoDetalle } from "@/components/ui/Esqueleto";
 import { InsigniaEstado, InsigniaSri } from "@/components/ui/InsigniaEstado";
 import { Campo, Entrada } from "@/components/ui/Campo";
-import { etiquetaPeriodo } from "@/components/ui/PeriodoFechas";
+import { fechaLegible } from "@/components/ui/PeriodoFechas";
 import { cn } from "@/components/ui/cn";
 import type { TonoEstado } from "@/lib/estados";
 import {
@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
-import { NOMBRE_TIPO_ID } from "@/lib/identificacion";
+import { NOMBRE_TIPO_ID, esCorreoValido } from "@/lib/identificacion";
 import { dejarParaFactura } from "@/lib/prefill";
 import { useCopiar } from "@/lib/useCopiar";
 import { enlaceWhatsAppA } from "@/lib/soporte";
@@ -41,12 +41,12 @@ const ESTADOS_CUENTA: Record<string, { etiqueta: string; tono: TonoEstado }> = {
   ANULADO:   { etiqueta: "Anulado",   tono: "neutro" },
 };
 
-const fecha = (f?: string | null) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? etiquetaPeriodo(f, f) : f || "");
+const fecha = (f?: string | null) => fechaLegible(f);
 
 // ── Validaciones ──────────────────────────────────────────────────────────────
 function validarEmail(email: string): boolean {
   if (!email) return true;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  return esCorreoValido(email);
 }
 
 /** Fila etiqueta → valor (Datos). */

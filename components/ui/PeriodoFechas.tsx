@@ -38,6 +38,11 @@ function atajos(hoy: string) {
   ];
 }
 
+/** Una fecha AAAA-MM-DD como "5 nov 2026" (u "Hoy"); otro texto, tal cual; sin fecha, `vacio`. */
+export function fechaLegible(f?: string | null, vacio = ""): string {
+  return f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? etiquetaPeriodo(f, f) : f || vacio;
+}
+
 /** "Hoy", "Noviembre 2026", "3 – 24 nov", "28 oct 2026 – 5 ene 2027". */
 export function etiquetaPeriodo(inicio: string, fin: string, hoy = hoyEC()): string {
   if (!inicio || !fin) return "Elegir período";

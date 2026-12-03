@@ -10,7 +10,7 @@
 //   - `proveedor` (liquidación de compra): el SRI no acepta RUC ni consumidor
 //     final, así que no se ofrecen.
 import { useRef, useEffect, useCallback, useMemo, useState } from "react";
-import { validarIdentificacion } from "@/lib/identificacion";
+import { validarIdentificacion, opcionesTipoId, TECLADO_ID, esCorreoValido } from "@/lib/identificacion";
 import api from "@/lib/api";
 import { Search, User, X, Loader2, Plus, Clock } from "lucide-react";
 import { lookupIdentificacion, useBuscaNombres, textoNombreAMano } from "@/lib/identificacion-lookup";
@@ -19,7 +19,7 @@ import Hoja from "@/components/ui/Hoja";
 import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import ChipsFiltro from "@/components/ui/ChipsFiltro";
-import { Campo, Entrada, type Teclado } from "@/components/ui/Campo";
+import { Campo, Entrada } from "@/components/ui/Campo";
 import { cn } from "@/components/ui/cn";
 
 export interface Cliente {
@@ -50,17 +50,10 @@ interface Props {
   proveedor?:                boolean;
 }
 
-const TIPOS_ID = [
-  { valor: "05", etiqueta: "Cédula" },
-  { valor: "04", etiqueta: "RUC" },
-  { valor: "06", etiqueta: "Pasaporte" },
-  { valor: "08", etiqueta: "Exterior" },
-];
+const TIPOS_ID = opcionesTipoId(["05", "04", "06", "08"]);
 const TIPOS_ID_PROVEEDOR = TIPOS_ID.filter(t => t.valor !== "04");
 // La liquidación no acepta RUC ni consumidor final
 const NO_PROVEEDOR = ["04", "07"];
-const TECLADO_ID: Record<string, Teclado> = { "04": "ruc", "05": "cedula", "06": "pasaporte", "08": "pasaporte" };
-const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ── Clientes recientes (en este dispositivo, por empresa) ─────────────────────
 const MAX_RECIENTES = 5;
@@ -126,7 +119,7 @@ export default function ClienteSelector({
   const validacion = borrador
     ? validarIdentificacion(borrador.tipo_identificacion_sri, borrador.identificacion)
     : { ok: false, error: "" };
-  const emailInvalido = !!borrador?.email && !EMAIL_OK.test(borrador.email);
+  const emailInvalido = !!borrador?.email && !esCorreoValido(borrador.email);
   const puedeConfirmar =
     !!borrador?.razon_social.trim() &&
     (validacion.ok || borrador?.identificacion === "") &&
