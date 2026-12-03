@@ -14,8 +14,9 @@ import { ES_APP_NATIVA } from "@/lib/plataforma";
 import {
   Plus, FileText, Search,
   ChevronDown, ChevronUp, TrendingUp, ArrowUpRight,
-  Receipt, ExternalLink, AlertTriangle, CreditCard, Sparkles,
+  Receipt, ExternalLink, AlertTriangle, CreditCard, Sparkles, CheckCircle2,
 } from "lucide-react";
+import { useConfirmar } from "@/components/ui/Confirmar";
 import Paginacion, { type InfoPaginacion } from "@/components/ui/Paginacion";
 import { AvisoRango, AyudaAtajos, BotonActualizar, enPanel, useNavegacionLista, usePeriodo } from "../_comun";
 import FilaLista, { GrupoFilas } from "@/components/ui/FilaLista";
@@ -33,7 +34,18 @@ import { cn } from "@/components/ui/cn";
 import DetalleRecibido, {
   InsigniaIa, RUTA_DESCRIBIR_NEGOCIO, estadoIaVisible, type ClasificacionIa, type EstadoIa,
 } from "./ver/components/DetalleRecibido";
-import { dosDecimales } from "@/lib/dinero";
+import { dosDecimales, montoEC, numeroEC } from "@/lib/dinero";
+
+// "Confirmar las sugeridas" (GET /recibidos/sugeridas): lo calcula Kipu. corte: solo
+// se confirman las que ya estaban sugeridas a esa hora (no las que lleguen después).
+interface Sugeridas {
+  cantidad: number; deducibles: number; con_credito: number; activo_fijo: number;
+  total: number; tope: number; corte: string;
+}
+
+function plural(n: number, uno: string, varios: string) {
+  return `${numeroEC(n)} ${n === 1 ? uno : varios}`;
+}
 import api from "@/lib/api";
 import { useAvisos } from "@/components/ui/Avisos";
 import { detalleError } from "@/lib/errores";
@@ -311,6 +323,43 @@ export default function FacturasRecibidasPage() {
       setClasificando(false);
     }
   };
+  // "Confirmar las sugeridas": las que la IA o una regla clasificaron en el período,
+  // de una vez (no crea reglas de proveedor; las sin marcas se siguen revisando una por una)
+  const confirmar = useConfirmar();
+  const rangoSugeridas = periodo.valido && periodo.inicio && periodo.fin
+    ? `/api/v1/app/recibidos/sugeridas?fecha_inicio=${periodo.inicio}&fecha_fin=${periodo.fin}` : null;
+  const sugeridas = useLista<Sugeridas>(tieneSub ? rangoSugeridas : null,
+    { refrescarMientras: () => !!lista.datos?.clasificacion_ia?.analizando });
+  const sug = sugeridas.datos ?? null;
+  const [confirmando, setConfirmando] = useState(false);
+  const confirmarSugeridas = async () => {
+    if (!sug) return;
+    const marcas = [plural(sug.deducibles, "deducible", "deducibles"),
+                    plural(sug.con_credito, "con crédito de IVA", "con crédito de IVA"),
+                    ...(sug.activo_fijo ? [plural(sug.activo_fijo, "activo fijo", "activos fijos")] : [])];
+    const ok = await confirmar({
+      titulo:  `¿Confirmar ${plural(sug.cantidad, "compra sugerida", "compras sugeridas")}?`,
+      mensaje: <>
+        {marcas.join(", ")} · ${montoEC(sug.total)} en total. Quedan como revisadas por ti con las
+        marcas que tienen: no cambia ninguna. Si tienes dudas con alguna, ábrela y revísala antes.
+        {sug.cantidad > sug.tope && <> Se confirman las primeras {numeroEC(sug.tope)}; luego puedes confirmar el resto.</>}
+      </>,
+      textoConfirmar: "Confirmar",
+    });
+    if (!ok) return;
+    setConfirmando(true);
+    try {
+      const r = await api.post("/api/v1/app/recibidos/confirmar-sugeridas",
+                               { fecha_inicio: periodo.inicio, fecha_fin: periodo.fin, corte: sug.corte });
+      avisos.exito(r.data.mensaje);
+      await Promise.all([lista.recargar(), sugeridas.recargar()]);
+    } catch (e) {
+      avisos.error(detalleError(e, "No pudimos confirmar las compras. Intenta de nuevo."));
+    } finally {
+      setConfirmando(false);
+    }
+  };
+
   const resumen    = lista.datos?.resumen ?? null;
   const pagination = lista.datos?.pagination ?? null;
   const loading    = lista.cargando;
@@ -388,6 +437,20 @@ export default function FacturasRecibidasPage() {
           <Boton tamano="sm" onClick={() => void clasificarConIa()} cargando={clasificando}
                  icono={<Sparkles size={14} />}>
             Clasificar con IA
+          </Boton>
+        </div>
+      )}
+
+      {/* Sugeridas por la IA o por una regla en el período: confirmarlas de una vez */}
+      {!esDemo && sug && sug.cantidad > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-borde bg-superficie p-3 text-sm">
+          <CheckCircle2 size={16} className="shrink-0 text-exito" aria-hidden />
+          <p className="min-w-0 flex-1 text-texto">
+            {sug.cantidad === 1 ? "1 compra está sugerida" : `${numeroEC(sug.cantidad)} compras están sugeridas`} por
+            Kipu en este período. Si las marcas están bien, confírmalas de una vez.
+          </p>
+          <Boton tamano="sm" variante="secundario" onClick={() => void confirmarSugeridas()} cargando={confirmando}>
+            Confirmar sugeridas
           </Boton>
         </div>
       )}
