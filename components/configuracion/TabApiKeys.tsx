@@ -12,6 +12,7 @@ import PinInput from "@/components/PinInput";
 import { useAuthStore } from "@/store/auth.store";
 import { detalleError } from "@/lib/errores";
 import { useCopiar } from "@/lib/useCopiar";
+import { Girando } from "@/components/ui/Esqueleto";
 
 interface ApiKey {
   id:           number;
@@ -126,10 +127,7 @@ export default function TabApiKeys() {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors disabled:opacity-40 border border-borde text-tenue enabled:hover:text-texto"
           >
             {regenSandbox ? (
-              <div
-                className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-              />
+              <Girando tamano="w-3 h-3" />
             ) : (
               <RefreshCw size={12} />
             )}
@@ -306,10 +304,7 @@ export default function TabApiKeys() {
 
         {loading ? (
           <div className="flex items-center justify-center py-8">
-            <div
-              className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-            />
+            <Girando color="var(--kipu-accent)" />
           </div>
         ) : keys.length === 0 ? (
           <div className="text-center py-8">

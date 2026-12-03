@@ -8,6 +8,7 @@ import {
   Search, ChevronRight, ChevronLeft,
   Users, Building2, Crown, UserX, AlertTriangle, RotateCw
 } from "lucide-react";
+import { Girando } from "@/components/ui/Esqueleto";
 
 type Segmento = "todos" | "duenos" | "colaboradores" | "sin_empresa";
 
@@ -169,10 +170,7 @@ export default function AdminUsuariosPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div
-          className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-          style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-        />
+        <Girando tamano="w-6 h-6" color="var(--kipu-accent)" />
       </div>
     );
   }

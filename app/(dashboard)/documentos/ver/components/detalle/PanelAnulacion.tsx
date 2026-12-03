@@ -8,6 +8,7 @@ import api from "@/lib/api";
 import { type FacturaBase, formatearFecha, SRI_EN_LINEA_URL, MOTIVO_LABEL } from "./utils";
 import { detalleError } from "@/lib/errores";
 import { useCopiar } from "@/lib/useCopiar";
+import { Girando } from "@/components/ui/Esqueleto";
 
 // Tiempo mínimo entre consultas al SRI por documento
 const COOLDOWN_SEG = 60;
@@ -15,10 +16,7 @@ const claveCooldown = (id: string | number) => `anulacion_sync_${id}`;
 
 function Spinner({ color = "#FFFFFF" }: { color?: string }) {
   return (
-    <div
-      className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-      style={{ borderColor: color, borderTopColor: "transparent" }}
-    />
+    <Girando tamano="w-3.5 h-3.5" color={color} />
   );
 }
 

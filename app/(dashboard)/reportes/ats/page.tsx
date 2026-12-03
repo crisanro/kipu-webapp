@@ -17,6 +17,7 @@ import RevisionIa          from "../_components/RevisionIa";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { detalleError } from "@/lib/errores";
 import { montoEC, numeroEC } from "@/lib/dinero";
+import { Girando } from "@/components/ui/Esqueleto";
 
 function TablaDetalle({ titulo, rows, columnas, color = "indigo" }: {
   titulo:   string;
@@ -230,10 +231,7 @@ function ReporteATS({ periodo }: { periodo: string }) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center space-y-3">
-          <div
-            className="w-7 h-7 border-2 border-t-transparent rounded-full animate-spin mx-auto"
-            style={{ borderColor: "#22d3ee", borderTopColor: "transparent" }}
-          />
+          <Girando tamano="w-7 h-7" color="#22d3ee" className="mx-auto" />
           <p className="text-sm text-sutil">Generando Anexo Transaccional...</p>
         </div>
       </div>
@@ -383,10 +381,7 @@ function ReporteATS({ periodo }: { periodo: string }) {
             }}
           >
             {regenerando ? (
-              <div
-                className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-              />
+              <Girando tamano="w-3.5 h-3.5" />
             ) : (
               <RefreshCw size={13} />
             )}

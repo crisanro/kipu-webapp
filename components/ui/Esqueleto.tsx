@@ -16,6 +16,21 @@ export function Esqueleto({ className }: { className?: string }) {
  * lateral (enPanel) sin el ancho máximo de página.
  *   if (res.cargando) return <EsqueletoDetalle enPanel={enPanel} />;
  */
+/**
+ * Círculo que gira mientras algo carga o se envía. `tamano`: ancho y alto (clases);
+ * `color`: el del borde (por defecto el del texto); `className`: clases de posición.
+ */
+export function Girando({ tamano = "w-4 h-4", color = "currentColor", className }: {
+  tamano?: string; color?: string; className?: string;
+}) {
+  return (
+    <div
+      className={`${tamano} border-2 border-t-transparent rounded-full animate-spin${className ? ` ${className}` : ""}`}
+      style={{ borderColor: color, borderTopColor: "transparent" }}
+    />
+  );
+}
+
 export function EsqueletoDetalle({ enPanel = false, alto = "h-48", filas = 4, ancho = "max-w-3xl" }: {
   enPanel?: boolean;
   /** Alto de la tarjeta de arriba (clase de Tailwind), según lo que llega. */

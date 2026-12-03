@@ -32,6 +32,7 @@ import { abrirExterno } from "@/lib/nativo";
 import { enlaceWhatsAppAlDia } from "@/lib/soporte";
 import { useRestaurarScroll } from "@/lib/useRestaurarScroll";
 import { useAvisos } from "@/components/ui/Avisos";
+import { Girando } from "@/components/ui/Esqueleto";
 
 // "Ahora no" en el aviso de notificaciones: no volver a mostrarlo por 7 días
 const NOTIF_POSPUESTAS = "kipu-notif-pospuestas";
@@ -184,10 +185,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (!empresa) {
     return (
       <div className="h-screen flex items-center justify-center bg-fondo">
-        <div
-          className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-          style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-        />
+        <Girando tamano="w-8 h-8" color="var(--kipu-accent)" />
       </div>
     );
   }

@@ -22,6 +22,7 @@ import ReporteCard from "./_components/ReporteCard";
 import { EstadoReporte } from "./_components/EstadoBadge";
 import { detalleError } from "@/lib/errores";
 import { MESES } from "@/lib/fecha";
+import { Girando } from "@/components/ui/Esqueleto";
 
 type Tab = "IVA" | "RENTA" | "ATS";
 
@@ -329,10 +330,7 @@ export default function ReportesPage() {
             className="p-2 rounded-lg transition-colors disabled:opacity-40 border border-borde text-sutil"
           >
             {loading ? (
-              <div
-                className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-              />
+              <Girando />
             ) : (
               <RefreshCw size={16} />
             )}
@@ -486,10 +484,7 @@ export default function ReportesPage() {
           {/* Contenido */}
           {loading ? (
             <div className="flex items-center justify-center py-16">
-              <div
-                className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-              />
+              <Girando tamano="w-8 h-8" color="var(--kipu-accent)" />
             </div>
           ) : error ? (
             <Aviso tono="warning" titulo="No se pudo cargar">{error}</Aviso>

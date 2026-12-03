@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { detalleError } from "@/lib/errores";
 import { esCorreoValido } from "@/lib/identificacion";
+import { Girando } from "@/components/ui/Esqueleto";
 
 interface Props {
   empresaId: number;
@@ -248,10 +249,7 @@ export default function TabUsuarios({ empresaId }: Props) {
             }}
           >
             {inviting ? (
-              <div
-                className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-              />
+              <Girando tamano="w-3.5 h-3.5" color="#FFFFFF" />
             ) : (
               <Plus size={14} />
             )}
@@ -288,10 +286,7 @@ export default function TabUsuarios({ empresaId }: Props) {
         </div>
         {!cargado ? (
           <div className="flex items-center justify-center py-8">
-            <div
-              className="w-4.5 h-4.5 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: "var(--kipu-accent)", borderTopColor: "transparent" }}
-            />
+            <Girando tamano="w-4.5 h-4.5" color="var(--kipu-accent)" />
           </div>
         ) : usuarios.length === 0 ? (
           <p className="text-sm text-center py-8 text-sutil">Sin usuarios adicionales.</p>
@@ -351,10 +346,7 @@ export default function TabUsuarios({ empresaId }: Props) {
                       title="Remover usuario"
                     >
                       {removiendo === u.profile_id ? (
-                        <div
-                          className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
-                          style={{ borderColor: "currentColor", borderTopColor: "transparent" }}
-                        />
+                        <Girando tamano="w-3.5 h-3.5" />
                       ) : (
                         <Trash2 size={13} />
                       )}
@@ -450,10 +442,7 @@ export default function TabUsuarios({ empresaId }: Props) {
                             }}
                           >
                             {guardandoPermisos === u.profile_id ? (
-                              <div
-                                className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
-                                style={{ borderColor: "#FFFFFF", borderTopColor: "transparent" }}
-                              />
+                              <Girando tamano="w-3 h-3" color="#FFFFFF" />
                             ) : (
                               <Check size={12} />
                             )}
