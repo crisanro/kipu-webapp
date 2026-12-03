@@ -2,9 +2,11 @@
 
 Actualizado el 2026-12-02. Lo de producción se prueba con el modo sandbox, no en local.
 
-## Unido en main el 2026-12-02 (falta subir y desplegar)
+## En main el 2026-12-02 (falta desplegar)
 
-Retención sobre factura que no está en Kipu, facturas de Stripe pendientes, retención en el detalle de la factura, enlazar retenciones viejas, motivo de la IA al corregir, ATS (quién presenta, solo retenciones, semestral, sin movimiento), perfil del negocio para la IA, script para medir el effort, artículo de ayuda de la IA, revisión con IA del 104 y regenerar_base.sql. Con todo unido: 1.237 tests del core y tsc de la web.
+Primera tanda (ya en GitHub): retención sobre factura que no está en Kipu, facturas de Stripe pendientes, retención en el detalle de la factura, enlazar retenciones viejas, motivo de la IA al corregir, ATS (quién presenta, solo retenciones, semestral, sin movimiento), perfil del negocio para la IA, script para medir el effort, artículo de ayuda de la IA, revisión con IA del 104 y regenerar_base.sql.
+
+Segunda tanda (unida en main local, falta subir; sin SQL): revisión con IA del ATS (código de retención y bien o servicio), IA a escala (la conexión a la base se suelta mientras se espera a la IA; abrir el reporte no recalcula), «Confirmar sugeridas» en Recibidos y recordatorios que siguen la periodicidad actual del IVA.
 
 1. Antes de desplegar el core, correr en producción: `db/2026-11-30_facturas_stripe_pendientes.sql`, `db/2026-12-01_perfil_negocio.sql` y `db/2026-12-02_revisiones_ia.sql`. Después, `db/revisar_corridos.sql` debe dar todo ✅.
 2. Subir main (core y web) y desplegar.
@@ -15,7 +17,9 @@ Retención sobre factura que no está en Kipu, facturas de Stripe pendientes, re
    - /ayuda/clasificacion-de-compras-con-ia: tablas, recuadros y que salga en el buscador.
    - Detalle de una factura con una retención recibida: «te retuvieron $X» en Documentos relacionados.
    - Reportes: ATS semestral, ATS solo de retenciones y meses sin movimiento («Sin movimiento»).
-   - Reporte de IVA del mes por declarar: «Revisar con IA».
+   - Reporte de IVA del mes por declarar: «Revisar con IA»; pulsar «Volver a revisar» sin cambiar nada debe decir «Tus datos no cambiaron».
+   - Reporte del ATS de un mes con retenciones: «Revisar con IA» (código sugerido del catálogo y bien o servicio).
+   - Recibidos con compras «Sugerida por IA»: «Confirmar sugeridas», que el resumen cuadre y que queden «Revisada por ti» con las mismas marcas.
 6. Medir la IA: `python -m app.scripts.medir_effort_ia 20` en el contenedor del backend y pasarle el resultado a Claude.
 
 ## Riesgos de infraestructura
@@ -25,9 +29,8 @@ Retención sobre factura que no está en Kipu, facturas de Stripe pendientes, re
 
 ## Backlog de producto
 
-- Al pasar el IVA de mensual a semestral, los periodos mensuales sin declarar siguen mandando recordatorios (viene de antes).
-- Recibidos: «Marcar todas como revisadas» (confirmar muchas compras de una vez, sin crear reglas).
-- IA en reportes, fase 2: revisar que el código de retención cuadre con lo que se compró y «tu ATS en palabras». La IA solo explica; Kipu calcula.
+- Escala (para cuando haya decenas de miles de empresas): el worker diario de declaraciones recorre empresa por empresa en un solo proceso (crear periodos y mandar avisos): hacerlo por lotes y en varios procesos, con los avisos por cola. Para millones: cola con ritmo para los límites de Anthropic, PgBouncer y réplicas de lectura.
+- Configuración → Impuestos: la pantalla fuerza IVA «Mensual» a los obligados a llevar contabilidad, pero los reportes y recordatorios usan lo configurado. Ajustar según la respuesta del contador (ver consultas).
 - API pública sin rutas para listar compras recibidas: un integrador puede retener sobre una factura que no está en Kipu (la compra se registra sola), pero el id de una compra ya registrada solo lo ve en el panel o en el 409 de esa retención. Evaluar GET de recibidos en la API pública.
 - Encabezado de las 5 páginas de emisión: mostrar el ambiente efectivo, con un badge de otro color en pruebas.
 - Nueva RET: limpiar las ramas de "créditos" y "plan gratis" del recuadro del resumen; desde que la retención exige Kipu Pro o Al Día ya no se pueden ver (commit aparte).
@@ -102,3 +105,5 @@ En main y en GitHub: core b14cbe0, signer e2c5ff4, web 4f5cb4c (ATS válido cont
 - ATS, quién presenta (NAC-DGERCGC12-00001 art. 1): ¿cómo sabe Kipu si una persona natural pasa 2 veces el límite de la contabilidad (literal j)? ¿Y quién pide devolución de IVA (literal d)? Hoy Kipu no lo detecta.
 - ATS solo de retenciones (persona natural que retiene sin estar obligada): ¿van solo las compras con retención y las liquidaciones, o también otras «transacciones relacionadas»?
 - ATS semestral: ¿qué día vence según el noveno dígito del RUC? Hoy Kipu usa la regla del mensual dos meses después del cierre del semestre.
+- Retención de IVA: ¿es correcto leer 10 % y 30 % como bienes, 20 % y 70 % como servicios, y 100 % y 50 % según el caso? La revisión con IA del ATS lo usa para señalar retenciones de IVA que parecen tratadas al revés.
+- ¿Un RIMPE emprendedor obligado a llevar contabilidad declara el IVA mensual o semestral? La pantalla de Configuración fuerza mensual para todo obligado; los cálculos no.
