@@ -56,7 +56,7 @@ interface Props {
 }
 
 const TIPO_LABEL: Record<string, string> = {
-  FAC: "Factura", NCR: "Nota de Crédito",
+  FAC: "Factura", LIQ: "Liquidación de compra", NCR: "Nota de Crédito",
   NDB: "Nota de Débito", RET: "Retención",
 };
 
