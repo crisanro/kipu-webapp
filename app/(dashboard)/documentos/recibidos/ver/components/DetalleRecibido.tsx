@@ -404,7 +404,7 @@ export default function DetalleRecibido({ id, enPanel = false }: { id: string; e
                     <InsigniaIa estado={estadoIa} />
                     <p className="mt-1 text-xs text-sutil">
                       {estadoIa === "POR_CLASIFICAR" && ia?.sin_contexto
-                        ? "Para clasificarla con IA, Kipu necesita saber a qué se dedica tu negocio."
+                        ? "Esta compra está esperando: para clasificarla con IA, Kipu necesita saber a qué se dedica tu negocio."
                         : TEXTO_IA[estadoIa]}
                     </p>
                     {(ia?.sin_contexto || (estadoIa === "REVISAR" && ia?.falta_descripcion)) && (
