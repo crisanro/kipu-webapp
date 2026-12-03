@@ -1,6 +1,24 @@
 # Pendientes
 
-Actualizado el 2026-12-02. Lo de producción se prueba con el modo sandbox, no en local.
+Actualizado el 2026-12-03. Lo de producción se prueba con el modo sandbox, no en local.
+
+## Limpieza y optimización (unida en main local el 2026-12-03, falta subir)
+
+Backend (10 ramas), web (7) y firmador (3), ~1.430 líneas menos. Probado todo junto: backend 1.262 tests con los modelos y con regenerar_base; web tsc sin errores; firmador npm test y 33 RIDE comparados byte a byte.
+
+1. Subir y desplegar en este orden: core, después web y firmador (la web de países necesita los códigos de 3 dígitos del core; la de recibidos, su regla del RUC). Firmador: revisar que el contenedor arranque y salga un PDF (ya no instala fuentes del sistema).
+2. Correr en producción cuando se quiera, fuera de BEGIN/COMMIT (el código no depende de ellos): `db/2026-12-02_indice_origen_recibido.sql` y `db/2026-12-02_quitar_indices_y_tablas.sql` (el DROP TABLE de referidos y transaction_logs va aparte al final y no se puede deshacer). Después, `db/revisar_corridos.sql` debe dar todo ✅.
+3. Probar:
+   - Recibidos: una factura a la cédula se rechaza («gasto personal»); una liquidación de compra se muestra como tal; compra física al 5 % y $3,30 al 15 % da $0,50 de IVA.
+   - API: emitir con `tipo_iva` 8 o 12 responde 400 (Kipu emite con 15, 5, 0, NA o EX).
+   - Retención al exterior: países del catálogo (American Samoa 016).
+   - Detalle de una factura con exento: «Subtotal exento de IVA». /al-dia: el día exacto de vencimiento (no se corre al lunes).
+   - /configuracion en producción: sin petición a `/dashboard`. Spinners iguales que antes.
+   - RIDE: la retención en ticket mide ~22 cm (antes ~70); los demás, iguales.
+4. Decidido NO borrar por ahora (revisar más adelante):
+   - Endpoints que solo usan los tests: `PATCH /productos/{id}/stock` y `GET /app/clientes/verificar-cliente/{id}`.
+   - Webhook a n8n (`notifier_service.py`): manda `"user_id": "None"` siempre; quitarlo o cambiarlo por `emisor_id`.
+5. Opcionales chicos: el título «COMPROBANTE DE RETENCIÓN» en ticket de 80 mm se monta sobre el número (ya pasaba); dejar de mandar `emisor.ruc`, `razon_social` y `ambiente` a `/api/firmar` (el firmador no los lee); `TIPO_COLOR`/`TIPO_LABEL` de recibidos y el «hoy» de useSalud/configuración a una sola fuente; unificar los `toLocaleDateString` del admin.
 
 ## En main el 2026-12-02 (falta desplegar)
 
