@@ -3,6 +3,7 @@ import { User } from "lucide-react";
 import Seccion from "@/components/ui/Seccion";
 import { Dato, SeccionAdicionales, SeccionEmisor, SeccionFormaPago, TIPO_ID, type FacturaBase } from "./DetalleShared";
 import { dosDecimales } from "@/lib/dinero";
+import { etiquetaImpuesto, etiquetaSubtotal } from "@/lib/iva";
 
 interface Props { factura: FacturaBase; }
 
@@ -46,7 +47,7 @@ export default function DetalleFactura({ factura }: Props) {
             {detalles.map((item: any, i: number) => {
               const imp    = item.impuestos?.impuesto;
               const impArr = Array.isArray(imp) ? imp : [imp];
-              const tarifa = impArr[0]?.tarifa ?? null;
+              const etiquetaIva = impArr[0] ? etiquetaImpuesto(impArr[0]) : "";
               return (
                 <div key={i} className="flex items-start justify-between gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
@@ -63,7 +64,7 @@ export default function DetalleFactura({ factura }: Props) {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-sm font-semibold tabular-nums text-texto">${dosDecimales(item.precioTotalSinImpuesto)}</p>
-                    {tarifa && <span className="text-xs text-sutil">IVA {tarifa}%</span>}
+                    {etiquetaIva && <span className="text-xs text-sutil">{etiquetaIva}</span>}
                   </div>
                 </div>
               );
@@ -77,7 +78,7 @@ export default function DetalleFactura({ factura }: Props) {
         <div className="space-y-1.5 text-sm tabular-nums">
           {resumenImpuestos.map((imp: any, i: number) => (
             <div key={`sub-${i}`} className="flex justify-between text-tenue">
-              <span>Subtotal {imp.tarifa}%</span>
+              <span>{etiquetaSubtotal(imp)}</span>
               <span>${dosDecimales(imp.baseImponible)}</span>
             </div>
           ))}
@@ -89,7 +90,7 @@ export default function DetalleFactura({ factura }: Props) {
           )}
           {resumenImpuestos.filter((imp: any) => parseFloat(imp.valor) > 0).map((imp: any, i: number) => (
             <div key={`iva-${i}`} className="flex justify-between text-tenue">
-              <span>IVA {imp.tarifa}%</span>
+              <span>{etiquetaImpuesto(imp)}</span>
               <span>${dosDecimales(imp.valor)}</span>
             </div>
           ))}
