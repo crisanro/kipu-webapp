@@ -45,6 +45,11 @@ export interface ParaisoFiscal {
   vigencia_hasta: string | null;
 }
 
+export interface Pais {
+  codigo: string;   // Tabla 16, 3 dígitos (XML: paisEfecPago)
+  nombre: string;
+}
+
 export interface CatalogoRetenciones {
   version: string;   // se guardará en cada retención (Fase B)
   fecha:   string;
@@ -56,7 +61,7 @@ export interface CatalogoRetenciones {
   iva:                     CodigoImpuesto[];
   isd:                     CodigoImpuesto[];
   sustento:                CodigoSustento[];
-  paises:                  { codigo: string; nombre: string }[];
+  paises:                  Pais[];
   paraisos_fiscales:       ParaisoFiscal[];
   regimen_fiscal_exterior: { codigo: string; descripcion: string }[];
 }
@@ -65,6 +70,38 @@ export interface CatalogoRetenciones {
 // orden. Si el catálogo de la fecha no trae alguno, se omite.
 export const MAS_USADOS_RESIDENTES    = ["303", "304", "307", "309", "310", "312", "320", "343", "3440", "332"];
 export const MAS_USADOS_NO_RESIDENTES = ["501", "501A", "509"];
+
+// Países más usados en pagos al exterior: van primero en el selector. Llevan el
+// nombre para servir de respaldo si el catálogo no se puede cargar.
+export const PAISES_FRECUENTES: Pais[] = [
+  { codigo: "217", nombre: "IRLANDA" },          // Meta, Google
+  { codigo: "110", nombre: "ESTADOS UNIDOS" },
+  { codigo: "209", nombre: "ESPAÑA" },
+  { codigo: "105", nombre: "COLOMBIA" },
+  { codigo: "120", nombre: "PERU" },
+  { codigo: "108", nombre: "CHILE" },
+  { codigo: "116", nombre: "MEXICO" },
+  { codigo: "103", nombre: "BRASIL" },
+  { codigo: "101", nombre: "ARGENTINA" },
+  { codigo: "104", nombre: "CANADA" },
+  { codigo: "213", nombre: "REINO UNIDO" },
+  { codigo: "202", nombre: "ALEMANIA" },
+  { codigo: "211", nombre: "FRANCIA" },
+  { codigo: "219", nombre: "ITALIA" },
+  { codigo: "331", nombre: "CHINA POPULAR" },
+  { codigo: "314", nombre: "JAPON" },
+  { codigo: "330", nombre: "COREA DEL SUR" },
+  { codigo: "501", nombre: "AUSTRALIA" },
+];
+
+/** Los frecuentes primero (en ese orden) y después el resto por nombre. */
+export function ordenarPaises(paises: Pais[]): Pais[] {
+  const frecuentes = new Set(PAISES_FRECUENTES.map(p => p.codigo));
+  return [
+    ...PAISES_FRECUENTES.flatMap(f => paises.filter(p => p.codigo === f.codigo)),
+    ...paises.filter(p => !frecuentes.has(p.codigo)).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+  ];
+}
 
 // "2026-11-13", "2026-11-13T10:00:00" o "13/11/2026" → "2026-11-13".
 // Sin fecha (o con un formato desconocido), la de hoy.
