@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { useLista } from "@/lib/useLista";
-import type { HealthData } from "@/components/Checklist";
+import { useSalud } from "@/hooks/useSalud";
 import { DatosEmpresa, ImpuestosEmpresa } from "@/components/configuracion/TabEmpresa";
 import TabFirma from "@/components/configuracion/TabFirma";
 import TabLogo from "@/components/configuracion/TabLogo";
@@ -52,7 +52,6 @@ const POR_ANCLA: Record<string, Sec> = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- forma de /emisor/config
 type Config = { data?: { legal?: any; firma?: any; logo?: { configurado?: boolean; url?: string | null };
                          clasificacion_ia?: boolean } };
-type Dashboard = { data?: { health?: HealthData | null } };
 
 export default function ConfiguracionPage() {
   const router   = useRouter();
@@ -68,14 +67,14 @@ export default function ConfiguracionPage() {
   const secCompu: Sec | null = sec ?? (puedeVer ? "empresa" : null);
 
   // ── Datos de la empresa (los usan la lista y las secciones) ──
-  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" });
   const cfg  = useLista<Config>(puedeVer ? "/api/v1/app/emisor/config" : null);
-  const dash = useLista<Dashboard>(puedeVer ? `/api/v1/app/dashboard?fecha_inicio=${hoy}&fecha_fin=${hoy}` : null);
+  // Pasos de "Configura tu cuenta": solo en pruebas. En producción no se muestran y ya
+  // no se pide el dashboard completo (el endpoint más pesado) solo para leerlos.
+  const { salud: health, refrescar: refrescarSalud } = useSalud(puedeVer);
   const legal = cfg.datos?.data?.legal ?? null;
   const firma = cfg.datos?.data?.firma ?? null;
   const logo  = cfg.datos?.data?.logo ?? null;
-  const health = dash.datos?.data?.health ?? null;
-  const recargar = () => { cfg.recargar(); dash.recargar(); };
+  const recargar = () => { cfg.recargar(); refrescarSalud(); };
 
   // El menú avisa si falta la firma: que vea lo mismo que esta pantalla
   const firmaOk = !!firma?.configurada && firma?.estado !== "EXPIRADA";

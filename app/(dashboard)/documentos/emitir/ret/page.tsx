@@ -325,9 +325,9 @@ async function tipoIdProveedorLiq(liqId: string): Promise<string | null> {
   }
 }
 
-// Líneas sugeridas para una LIQ emitida a partir de su desglose. Sin desglose,
-// el total se toma como base sin IVA.
-async function lineasDesdeLiq(cat: CatalogoUI, liqId: string, importeTotal: number, exterior: boolean, tipoRegi: string): Promise<ImpuestoRet[]> {
+// Desglose de una LIQ emitida: base sin IVA y valores de IVA (null si no se pudo leer).
+// Nunca falla: se puede pedir en paralelo con otras cosas.
+async function desgloseLiq(liqId: string): Promise<{ base: number; ivas: number[] } | null> {
   try {
     const res     = await api.get(`/api/v1/app/documentos/${liqId}/desglose`);
     const desglose = res.data.data as {
@@ -337,10 +337,19 @@ async function lineasDesdeLiq(cat: CatalogoUI, liqId: string, importeTotal: numb
     const ivas = (desglose.resumen_impuestos ?? [])
       .filter(imp => parseFloat(String(imp.tarifa ?? "0")) > 0)
       .map(imp => parseFloat(String(imp.valor ?? "0")));
-    return lineasSugeridas(cat, Number(desglose.subtotal) || 0, ivas, exterior, tipoRegi);
+    return { base: Number(desglose.subtotal) || 0, ivas };
   } catch {
-    return lineasSugeridas(cat, Number(importeTotal) || 0, [], exterior, tipoRegi);
+    return null;
   }
+}
+
+// Líneas sugeridas para una LIQ emitida a partir de su desglose. Sin desglose,
+// el total se toma como base sin IVA.
+function lineasDesdeLiq(cat: CatalogoUI, desglose: { base: number; ivas: number[] } | null,
+                        importeTotal: number, exterior: boolean, tipoRegi: string): ImpuestoRet[] {
+  return desglose
+    ? lineasSugeridas(cat, desglose.base, desglose.ivas, exterior, tipoRegi)
+    : lineasSugeridas(cat, Number(importeTotal) || 0, [], exterior, tipoRegi);
 }
 
 // Base e IVA de un recibido; si el backend no los manda (registros viejos),
@@ -501,6 +510,7 @@ export default function NuevaRetPage() {
       setOrigenTipo("liq_emitida");
       const cargar = async () => {
         try {
+          const desglose = desgloseLiq(docOrigenEmitidoId);   // en paralelo con el documento
           const res  = await api.get(`/api/v1/app/documentos/${docOrigenEmitidoId}`);
           const d    = res.data.data;
           const info = d.datos?.infoLiquidacionCompra || {};
@@ -523,7 +533,7 @@ export default function NuevaRetPage() {
           const exterior = esProveedorExterior(info.tipoIdentificacionProveedor, info.identificacionProveedor);
           setPagoLocExt(exterior ? "02" : "01");
           const { cat } = await cargarCatalogoUI(fechaCatalogo(d.fecha_emision));
-          setImpuestos(await lineasDesdeLiq(cat, d.id, d.importe_total, exterior, "01"));
+          setImpuestos(lineasDesdeLiq(cat, await desglose, d.importe_total, exterior, "01"));
         } catch (e) { console.error(e); }
       };
       cargar();
@@ -606,10 +616,13 @@ export default function NuevaRetPage() {
     // Mismo pedido (en caché) que el efecto del catálogo: las líneas salen del de esa fecha
     const { cat } = await cargarCatalogoUI(fechaCatalogo(selected.data.fecha_emision));
     if (origenTipo === "liq_emitida") {
-      const tipoId   = await tipoIdProveedorLiq(selected.data.id);
+      // Las dos lecturas no dependen una de la otra: en paralelo
+      const [tipoId, desglose] = await Promise.all([
+        tipoIdProveedorLiq(selected.data.id), desgloseLiq(selected.data.id),
+      ]);
       const exterior = esProveedorExterior(tipoId, selected.data.identificacion);
       setPagoLocExt(exterior ? "02" : "01");
-      setImpuestos(await lineasDesdeLiq(cat, selected.data.id, selected.data.importe_total, exterior, tipoRegi));
+      setImpuestos(lineasDesdeLiq(cat, desglose, selected.data.importe_total, exterior, tipoRegi));
     } else {
       const { base, iva } = baseEIva(selected.data);
       setPagoLocExt("01");
