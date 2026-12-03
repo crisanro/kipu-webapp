@@ -27,16 +27,17 @@ import { DetalleNoDisponible } from "@/components/ui/Vacio";
 import TirarParaRefrescar from "@/components/ui/TirarParaRefrescar";
 import { EsqueletoDetalle } from "@/components/ui/Esqueleto";
 import { InsigniaEstado, InsigniaSri } from "@/components/ui/InsigniaEstado";
-import { etiquetaPeriodo } from "@/components/ui/PeriodoFechas";
+import { fechaLegible } from "@/components/ui/PeriodoFechas";
 import { cn } from "@/components/ui/cn";
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
+import { Dato as DatoBase } from "../../../ver/components/DetalleShared";
 
 // "Emitir retención": misma regla que el menú (DashboardNav). Sin retenciones activadas no
 // aparece; sin Kipu Pro / Al Día va con candado y lleva a planes (en la app no aparece).
 const RET = { href: "/documentos/emitir/ret", requierePro: true, requiereRetenciones: true };
 
-const fecha = (f?: string | null) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? etiquetaPeriodo(f, f) : f || "—");
+const fecha = (f?: string | null) => fechaLegible(f, "—");
 
 // Clasificación de la compra (backend: clasificacion_service). Las anteriores a
 // la clasificación (ANTERIOR), las retenciones y las liquidaciones recibidas
@@ -90,14 +91,8 @@ const TEXTO_IA: Record<Exclude<EstadoIa, "SUGERIDA">, string> = {
 };
 
 /** Fila etiqueta → valor de las secciones. */
-function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 py-1 text-sm">
-      <span className="shrink-0 text-tenue">{etiqueta}</span>
-      <span className="min-w-0 break-words text-right text-texto">{valor || "—"}</span>
-    </div>
-  );
-}
+// Las filas muestran "—" si no hay valor
+const Dato = (p: { etiqueta: string; valor: React.ReactNode }) => <DatoBase {...p} vacio="—" />;
 
 // ── Hoja: editar la clasificación fiscal ──────────────────────────────────────
 // Cada ítem es una tarjeta con sus dos interruptores (antes una tabla de 5

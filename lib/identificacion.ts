@@ -1,6 +1,7 @@
 // Validación de cédula, RUC y otras identificaciones del SRI. Se usa en el
 // selector de clientes y otra vez al emitir: sin esto se podía emitir a un
 // cliente nuevo con identificación inválida (el SRI lo rechaza y se pierde el secuencial).
+import type { Teclado } from "@/components/ui/Campo";
 
 /** Nombre de cada tipo de identificación del SRI (tabla 6), para mostrarlo. */
 export const NOMBRE_TIPO_ID: Record<string, string> = {
@@ -10,6 +11,19 @@ export const NOMBRE_TIPO_ID: Record<string, string> = {
   "07": "Consumidor Final",
   "08": "Exterior",
 };
+
+/** Los tipos que se escriben a mano (sin Consumidor Final), en el orden pedido. */
+export function opcionesTipoId(orden: string[] = ["04", "05", "06", "08"]) {
+  return orden.map(valor => ({ valor, etiqueta: NOMBRE_TIPO_ID[valor] }));
+}
+
+/** Teclado del celular para cada tipo de identificación. */
+export const TECLADO_ID: Record<string, Teclado> = { "04": "ruc", "05": "cedula", "06": "pasaporte", "08": "pasaporte" };
+
+/** Correo con forma válida (algo@dominio.ext), sin espacios. */
+export function esCorreoValido(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 
 export function validarIdentificacion(
   tipo: string,

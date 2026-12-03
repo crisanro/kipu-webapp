@@ -11,8 +11,8 @@ import api from "@/lib/api";
 import { CheckCircle2, ArrowLeft } from "lucide-react";
 import Boton from "@/components/ui/Boton";
 import { Campo, Entrada } from "@/components/ui/Campo";
+import { esCorreoValido } from "@/lib/identificacion";
 
-const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ResetPage() {
   const [email,   setEmail]   = useState("");
@@ -30,7 +30,7 @@ export default function ResetPage() {
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!EMAIL_OK.test(email.trim())) { setError("Revisa el correo: no parece válido."); return; }
+    if (!esCorreoValido(email.trim())) { setError("Revisa el correo: no parece válido."); return; }
     setLoading(true);
     try {
       await api.post("/api/v1/app/auth/reset", { email: email.trim() });

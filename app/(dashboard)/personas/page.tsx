@@ -23,7 +23,7 @@ import {
   Save, AlertCircle, Check, Loader2
 } from "lucide-react";
 import { lookupIdentificacion, useBuscaNombres, textoNombreAMano } from "@/lib/identificacion-lookup";
-import { NOMBRE_TIPO_ID, validarIdentificacion } from "@/lib/identificacion";
+import { NOMBRE_TIPO_ID, validarIdentificacion, esCorreoValido } from "@/lib/identificacion";
 import { tecladoIdentificacion } from "@/lib/teclado";
 import { detalleError } from "@/lib/errores";
 
@@ -57,7 +57,7 @@ const EMPTY_FORM = {
 // ── Validación ────────────────────────────────────────────────────────────────
 function validarEmail(email: string): boolean {
   if (!email) return true;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  return esCorreoValido(email);
 }
 
 // ── Página ────────────────────────────────────────────────────────────────────

@@ -72,12 +72,12 @@ export default function DetalleShared({ factura, onRecargar, children, enPanel =
 // ── Secciones de Factura, Nota de crédito y Nota de débito ───────────────────
 // Antes cada detalle tenía su copia (y NC y ND importaban Dato de DetalleFactura).
 
-/** Fila etiqueta → valor de las secciones (Cliente, Emisor, Pago…). */
-export function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode }) {
+/** Fila etiqueta → valor de las secciones (Cliente, Emisor, Pago…). Con `vacio`, se muestra si no hay valor. */
+export function Dato({ etiqueta, valor, vacio }: { etiqueta: string; valor: React.ReactNode; vacio?: string }) {
   return (
     <div className="flex justify-between gap-4 py-1 text-sm">
       <span className="shrink-0 text-tenue">{etiqueta}</span>
-      <span className="min-w-0 break-words text-right text-texto">{valor}</span>
+      <span className="min-w-0 break-words text-right text-texto">{vacio !== undefined && !valor ? vacio : valor}</span>
     </div>
   );
 }
