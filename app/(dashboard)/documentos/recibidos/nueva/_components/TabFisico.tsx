@@ -11,7 +11,8 @@ import SoloWeb from "@/components/SoloWeb";
 import { hoyEC } from "@/lib/fecha";
 import { formatoNumeroDoc } from "@/lib/teclado";
 import { detalleError } from "@/lib/errores";
-import { dosDecimales } from "@/lib/dinero";
+import { dosDecimales, r2 } from "@/lib/dinero";
+import { opcionesIva } from "@/lib/iva";
 
 interface LineaRetencion {
   tipo:            string; // "1"=Renta "2"=IVA "6"=ISD
@@ -104,11 +105,12 @@ export default function TabFisico({ suscripcionActiva, onDone }: Props) {
   // ── Helpers ─────────────────────────────────────────────────────────────────
   const recalcularTotal = (sub0: string, subIva: string, iva: string) => {
     const total = (parseFloat(sub0) || 0) + (parseFloat(subIva) || 0) + (parseFloat(iva) || 0);
-    setImporteTotal(total.toFixed(2));
+    setImporteTotal(r2(total).toFixed(2));
   };
 
   const calcularIVA = (base: string, tarifa: string) => {
-    const iva = ((parseFloat(base) || 0) * (parseFloat(tarifa) || 0) / 100).toFixed(2);
+    // r2 redondea la mitad hacia arriba, como el SRI: $3,30 al 15 % = $0,50 (toFixed daba 0,49)
+    const iva = r2((parseFloat(base) || 0) * (parseFloat(tarifa) || 0) / 100).toFixed(2);
     setValorIva(iva);
     recalcularTotal(subtotal0, base, iva);
   };
@@ -129,7 +131,7 @@ export default function TabFisico({ suscripcionActiva, onDone }: Props) {
       if (field === "base_imponible" || field === "porcentaje") {
         const base = parseFloat(field === "base_imponible" ? val : l.base_imponible) || 0;
         const pct  = parseFloat(field === "porcentaje"     ? val : l.porcentaje)     || 0;
-        updated.valor_retenido = ((base * pct) / 100).toFixed(2);
+        updated.valor_retenido = r2((base * pct) / 100).toFixed(2);
       }
       return updated;
     }));
@@ -358,8 +360,9 @@ export default function TabFisico({ suscripcionActiva, onDone }: Props) {
                 onChange={e => { setTarifaIva(e.target.value); calcularIVA(subtotalIva, e.target.value); }}
                 className="w-full px-3 py-2.5 rounded-lg text-sm transition-colors focus:outline-none bg-superficie border border-borde text-texto focus:border-acento"
               >
-                <option value="0">0%</option>
-                <option value="15">15%</option>
+                {opcionesIva(tarifaIva).map(o => (
+                  <option key={o.valor} value={o.valor}>{o.etiqueta}</option>
+                ))}
               </select>
             </div>
             <div>
