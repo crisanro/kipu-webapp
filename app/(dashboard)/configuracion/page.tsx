@@ -4,16 +4,16 @@
 //   - Celular: lista agrupada; cada fila abre su sección (?sec=empresa…) y
 //     "atrás" vuelve a la lista.
 //   - Compu: lista a la izquierda y la sección a la derecha.
-// Tu cuenta y eliminarla son de la persona: se ven siempre, sin permisos (Apple
-// y Google exigen que cualquier usuario pueda eliminar su cuenta). Lo de la
-// empresa pide el permiso "configuracion".
+// Tu cuenta, sus correos y eliminarla son de la persona: se ven siempre, sin
+// permisos (Apple y Google exigen que cualquier usuario pueda eliminar su cuenta).
+// Lo de la empresa pide el permiso "configuracion".
 // Los enlaces viejos (#firma, #cobros, #retenciones, #zona-de-riesgo) abren su sección.
 
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Building2, ChevronRight, CircleUser, CreditCard, FileSignature, ImageIcon, Landmark, LogOut, Store, Trash2,
+  Building2, ChevronRight, CircleUser, CreditCard, FileSignature, ImageIcon, Landmark, LogOut, Mail, Store, Trash2,
   UserCog, type LucideIcon,
 } from "lucide-react";
 import { auth } from "@/lib/firebase";
@@ -24,6 +24,7 @@ import TabFirma from "@/components/configuracion/TabFirma";
 import TabLogo from "@/components/configuracion/TabLogo";
 import TabCobrosEnLinea from "@/components/configuracion/TabCobrosEnLinea";
 import EliminarCuenta from "@/components/cuenta/EliminarCuenta";
+import PreferenciasCorreo from "@/components/cuenta/PreferenciasCorreo";
 import { tienePermiso } from "@/components/dashboard/DashboardNav";
 import { EVENTO_CERRAR_SESION } from "@/components/shell/BarraSuperior";
 import { Esqueleto } from "@/components/ui/Esqueleto";
@@ -31,7 +32,7 @@ import { cn } from "@/components/ui/cn";
 import { useAuthStore } from "@/store/auth.store";
 import { usePermiso } from "@/hooks/usePermiso";
 
-type Sec = "empresa" | "logo" | "impuestos" | "firma" | "cobros" | "eliminar";
+type Sec = "empresa" | "logo" | "impuestos" | "firma" | "cobros" | "correos" | "eliminar";
 
 const TITULOS: Record<Sec, string> = {
   empresa:   "Datos de la empresa",
@@ -39,6 +40,7 @@ const TITULOS: Record<Sec, string> = {
   impuestos: "Impuestos y leyendas",
   firma:     "Firma electrónica",
   cobros:    "Cobros en línea",
+  correos:   "Correos de Kipu",
   eliminar:  "Eliminar mi cuenta",
 };
 
@@ -102,6 +104,7 @@ export default function ConfiguracionPage() {
                        + (legal.emite_retenciones ? " · emite retenciones" : "") : undefined,
     firma:     firma ? (firma.configurada ? firma.mensaje_vencimiento : "Sin configurar") : undefined,
     cobros:    "Payphone o PagoPlux",
+    correos:   "Boletín y consejos",
   };
 
   const verEstructura = !!empresa && tienePermiso(empresa, ["emitir", "estructura"]);
@@ -143,6 +146,7 @@ export default function ConfiguracionPage() {
       )}
 
       <Grupo titulo="Cuenta">
+        <Fila sec="correos" activa={secCompu} icono={Mail} subtitulo={subtitulo.correos} />
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(EVENTO_CERRAR_SESION))}
@@ -168,6 +172,8 @@ export default function ConfiguracionPage() {
           </p>
           <EliminarCuenta onCancelar={() => router.push("/configuracion")} />
         </section>
+      ) : s === "correos" ? (
+        <PreferenciasCorreo />
       ) : cfg.cargando ? (
         <div className="space-y-3"><Esqueleto className="h-14" /><Esqueleto className="h-14" /><Esqueleto className="h-14" /></div>
       ) : s === "empresa" ? (
