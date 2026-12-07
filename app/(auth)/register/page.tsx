@@ -29,6 +29,9 @@ function EnlaceLegal({ href, children }: { href: string; children: React.ReactNo
 }
 
 const MINIMO = 8;
+// Versión del texto de la casilla del boletín: el backend guarda cuál vio cada
+// persona (TEXTOS_CASILLA_BOLETIN en app/api/v1/public/registro.py del backend).
+const VERSION_CASILLA_BOLETIN = "2026-12-07";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -84,6 +87,7 @@ export default function RegisterPage() {
       await api.post("/api/v1/public/registro/cuenta", {
         email: email.trim(), password, captcha_token: captcha.token,
         acepta_terminos: aceptaTerminos, acepta_novedades: aceptaNovedades,
+        version_novedades: VERSION_CASILLA_BOLETIN,
       });
       creada = true;
       await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -171,7 +175,10 @@ export default function RegisterPage() {
             </span>
           </label>
 
-          <label htmlFor="novedades" className="flex cursor-pointer items-start gap-3 rounded-lg py-1">
+          {/* Boletín (opcional, desmarcada: el permiso tiene que darlo la persona).
+              Si cambias este texto, sube VERSION_CASILLA_BOLETIN y agrega la misma
+              versión con su texto en el backend (TEXTOS_CASILLA_BOLETIN). */}
+          <label htmlFor="novedades" className="mt-1 flex cursor-pointer items-start gap-3 rounded-lg py-1">
             <input
               type="checkbox"
               id="novedades"
@@ -180,8 +187,10 @@ export default function RegisterPage() {
               className="mt-0.5 size-5 shrink-0 cursor-pointer rounded accent-acento"
             />
             <span className="text-xs leading-relaxed text-tenue tactil:text-sm">
-              Quiero recibir por correo consejos y novedades de Kipu, incluidas ofertas. Puedo darme
-              de baja cuando quiera. <span className="text-sutil">(Opcional)</span>
+              <strong className="font-semibold text-texto">Quiero recibir el boletín de Kipu:</strong> cambios
+              del SRI, fechas de declaración y consejos de facturación y tributación. De vez en cuando,
+              novedades y ofertas de Kipu. Sin spam: te das de baja con un clic.{" "}
+              <span className="text-sutil">(Opcional)</span>
             </span>
           </label>
 
