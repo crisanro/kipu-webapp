@@ -14,7 +14,43 @@ import { useAuthStore } from "@/store/auth.store";
 
 export interface LogoEmpresa {
   configurado?: boolean;
-  url?:         string | null;   // enlace temporal para verlo
+  url?:         string | null;   // enlace temporal de R2 (ya no se usa para verlo: ver useLogoGuardado)
+}
+
+/**
+ * El logo guardado, pedido al backend con la sesión (GET /emisor/logo) y mostrado
+ * con un enlace local. No depende de los enlaces firmados de R2, que en el
+ * navegador pueden fallar aunque el archivo exista.
+ */
+function useLogoGuardado(logo: LogoEmpresa | null, recarga: number) {
+  const [url,   setUrl]   = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const actual = useRef<string | null>(null);
+  const configurado = !!logo?.configurado;
+  const version     = logo?.url ?? "";   // cambia cada vez que se recarga /config
+
+  // El enlace anterior se libera cuando llega el nuevo (sin parpadeo) y al salir
+  const cambiar = (nueva: string | null) => {
+    if (actual.current) URL.revokeObjectURL(actual.current);
+    actual.current = nueva;
+    setUrl(nueva);
+  };
+  useEffect(() => () => { if (actual.current) URL.revokeObjectURL(actual.current); }, []);
+
+  useEffect(() => {
+    if (!configurado) return;
+    let vivo = true;
+    api.get<Blob>("/api/v1/app/emisor/logo", { responseType: "blob" })
+      .then((res) => {
+        if (!vivo) return;
+        cambiar(URL.createObjectURL(res.data));
+        setError(false);
+      })
+      .catch(() => { if (vivo) { cambiar(null); setError(true); } });
+    return () => { vivo = false; };
+  }, [configurado, version, recarga]);
+
+  return { url: configurado ? url : null, error: configurado && error };
 }
 
 export default function TabLogo({ logo, onActualizar }: { logo: LogoEmpresa | null; onActualizar: () => void }) {
@@ -26,6 +62,8 @@ export default function TabLogo({ logo, onActualizar }: { logo: LogoEmpresa | nu
   const [guardando,  setGuardando]  = useState(false);
   const [quitando,   setQuitando]   = useState(false);
   const [error,      setError]      = useState("");
+  const [recarga,    setRecarga]    = useState(0);
+  const guardado = useLogoGuardado(logo, recarga);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // La vista previa es un enlace local: se libera al cambiarla o al salir
@@ -56,6 +94,7 @@ export default function TabLogo({ logo, onActualizar }: { logo: LogoEmpresa | nu
       await api.post("/api/v1/app/emisor/logo", fd, { headers: { "Content-Type": "multipart/form-data" } });
       avisos.exito("Logo guardado. Ya sale en tus comprobantes.");
       setNuevo(null);
+      setRecarga((n) => n + 1);   // volver a pedir la imagen guardada
       onActualizar();
     } catch (err) {
       setError(detalleError(err, "No se pudo guardar el logo. Intenta de nuevo."));
@@ -84,7 +123,7 @@ export default function TabLogo({ logo, onActualizar }: { logo: LogoEmpresa | nu
     }
   };
 
-  const verUrl = nuevo?.url ?? (logo?.configurado ? logo.url ?? null : null);
+  const verUrl = nuevo?.url ?? guardado.url;
 
   return (
     <div className="space-y-4">
@@ -96,6 +135,13 @@ export default function TabLogo({ logo, onActualizar }: { logo: LogoEmpresa | nu
 
         {verUrl ? (
           <VistaPrevia url={verUrl} razonSocial={razonSocial} />
+        ) : logo?.configurado ? (
+          <p className="flex items-center gap-2 text-sm text-sutil">
+            <ImageIcon size={16} aria-hidden />
+            {guardado.error
+              ? "No pudimos mostrar tu logo aquí, pero sigue guardado y sale en tus comprobantes."
+              : "Cargando tu logo…"}
+          </p>
         ) : (
           <p className="flex items-center gap-2 text-sm text-sutil">
             <ImageIcon size={16} aria-hidden /> Todavía no tienes logo.
@@ -156,7 +202,7 @@ function VistaPrevia({ url, razonSocial }: { url: string; razonSocial: string })
       <figure className="space-y-1">
         <div className="flex w-64 flex-col items-center gap-2 border border-black bg-white p-3">
           <div className="flex h-16 w-full items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element -- blob: o enlace temporal de R2 */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- enlace local (blob:) */}
             <img src={url} alt="Logo de la empresa" className="max-h-full max-w-full object-contain" />
           </div>
           <span className="text-center text-xs font-bold text-black">{razonSocial}</span>
@@ -166,7 +212,7 @@ function VistaPrevia({ url, razonSocial }: { url: string; razonSocial: string })
       <figure className="space-y-1">
         <div className="flex w-32 flex-col items-center gap-1.5 bg-white p-2 shadow-sm ring-1 ring-borde">
           <div className="flex h-12 w-full items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element -- blob: o enlace temporal de R2 */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- enlace local (blob:) */}
             <img src={url} alt="" className="max-h-full max-w-full object-contain grayscale" />
           </div>
           <span className="text-center text-[10px] font-bold leading-tight text-black">{razonSocial}</span>
