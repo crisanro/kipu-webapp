@@ -492,7 +492,7 @@ const PREGUNTAS: [string, string][] = [
   ["¿Y si un mes no se pudo cobrar?",
    "Te avisamos por WhatsApp y correo. Si al día 5 sigue sin pagarse, ese mes no presentamos y te lo decimos para que lo hagas tú o pagues y lo presentemos."],
   ["¿Para quién es?",
-   "Para personas naturales no obligadas a llevar contabilidad, en régimen general o RIMPE Emprendedor. Si eres sociedad, obligado a llevar contabilidad o RIMPE Negocio Popular, escríbenos."],
+   "Para personas naturales no obligadas a llevar contabilidad, en régimen general o RIMPE Emprendedor. Las sociedades no pueden contratarlo. Si eres obligado a llevar contabilidad o RIMPE Negocio Popular, escríbenos."],
 ];
 
 // En la app la tarjeta y la cancelación se gestionan por WhatsApp (sin el portal de Stripe)

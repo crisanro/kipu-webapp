@@ -4,7 +4,7 @@
 //
 // La página de venta de Kipu Al Día (components/al-dia/Venta.tsx) tiene su
 // versión detallada, alineada con los términos del servicio: no es esta.
-// Solo web: la app de las tiendas no muestra planes (lib/plataforma.ts).
+// Las listas son solo web: la app de las tiendas no muestra planes (lib/plataforma.ts).
 
 /** Kipu Pro. */
 export const INCLUYE_PRO = [
@@ -44,3 +44,19 @@ export const GRATIS_NO_INCLUYE = [
   "Formulario 104 casillero por casillero y alertas",
   "API, WooCommerce y varios usuarios",
 ];
+
+/**
+ * Kipu Al Día (y Kipu Renta) son solo para personas naturales no obligadas a llevar
+ * contabilidad. Decide el backend (al_dia_service.motivo_no_elegible, que también
+ * mira el régimen y el ambiente); esto solo evita ofrecérselo a quien no aplica, sin
+ * esperar a /al-dia/estado. Una sociedad se reconoce por tipo_emisor, como en el
+ * backend (no por el tercer dígito del RUC: hay personas naturales con 9 o 6).
+ * Sirve en la web y en la app.
+ */
+export function alDiaNoAplica(
+  empresa: { tipo_emisor?: string | null; obligado_contabilidad?: string | null } | null | undefined,
+): boolean {
+  if (!empresa) return false;
+  return (empresa.tipo_emisor ?? "NATURAL").toUpperCase() !== "NATURAL"
+      || (empresa.obligado_contabilidad ?? "NO").toUpperCase() === "SI";
+}

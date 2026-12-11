@@ -2,15 +2,17 @@
 
 // Fase 2 (convertir): a quien se está enredando con su declaración (vencida sin
 // declarar, o con varias alertas importantes) se le ofrece Kipu Al Día. No se
-// muestra a quien ya tiene Al Día.
+// muestra a quien ya tiene Al Día ni a quien no puede contratarlo (sociedades,
+// obligados a llevar contabilidad).
 
 import Link from "next/link";
 import { ArrowRight, LifeBuoy } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
+import { alDiaNoAplica } from "@/lib/planes";
 
 export default function AyudaAlDia({ vencida }: { vencida: boolean }) {
   const empresa = useAuthStore((s) => s.empresa);
-  if (empresa?.suscripcion?.plan === "AL_DIA") return null;
+  if (empresa?.suscripcion?.plan === "AL_DIA" || alDiaNoAplica(empresa)) return null;
 
   return (
     <div

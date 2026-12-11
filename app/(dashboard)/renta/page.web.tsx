@@ -62,7 +62,7 @@ const PREGUNTAS = (anio: number): [string, string][] => [
   ["¿Y si me arrepiento?",
    "Si nos avisas antes de que empecemos a trabajar tu declaración, te devolvemos el pago. Una vez enviado el resumen, el servicio se considera prestado."],
   ["¿Para quién es?",
-   "Para personas naturales no obligadas a llevar contabilidad, en régimen general o RIMPE Emprendedor. Si eres sociedad u obligado a llevar contabilidad, escríbenos."],
+   "Para personas naturales no obligadas a llevar contabilidad, en régimen general o RIMPE Emprendedor. Las sociedades no pueden contratarlo. Si eres obligado a llevar contabilidad, escríbenos."],
 ];
 
 // Las piezas (recuadro de arriba, pasos, listas, tarjetas y preguntas) son las de

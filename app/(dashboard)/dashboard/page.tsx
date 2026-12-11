@@ -14,6 +14,7 @@ import DocumentosRecibidos from "./components/DocumentosRecibidos";
 import AccesosRapidos from "./components/AccesosRapidos";
 import OfertaRenta from "@/components/renta/OfertaRenta";
 import { ES_APP_NATIVA, rutaFueraDelPlan } from "@/lib/plataforma";
+import { alDiaNoAplica } from "@/lib/planes";
 import { usePermiso } from "@/hooks/usePermiso";
 import { hoyEC, inicioMesEC } from "@/lib/fecha";
 
@@ -140,8 +141,10 @@ export default function DashboardPage() {
             </p>
             <p className="text-xs mt-0.5 text-sutil">
               Emites tus facturas desde el panel sin costo y cargas tus compras. Cuando quieras más:
-              con <b>Kipu Pro</b> emites sin límite, ves el formulario 104 completo con alertas y sumas usuarios;
-              con <b>Kipu Al Día</b>, el equipo de Kipu presenta tus declaraciones.{" "}
+              con <b>Kipu Pro</b> emites sin límite, ves el formulario 104 completo con alertas y sumas usuarios
+              {alDiaNoAplica(empresa)
+                ? "."   // Kipu Al Día es solo para personas naturales no obligadas
+                : <>; con <b>Kipu Al Día</b>, el equipo de Kipu presenta tus declaraciones.</>}{" "}
               <Link href="/planes" className="underline font-medium text-acento">
                 Ver planes
               </Link>

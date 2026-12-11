@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, CheckCircle2, Loader2, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowRight, CalendarCheck, CheckCircle2, Info, Loader2, MessageCircle, ShieldCheck } from "lucide-react";
 import api from "@/lib/api";
 import { abrirExterno, esNativo } from "@/lib/nativo";
 import { useAuthStore } from "@/store/auth.store";
@@ -16,6 +16,7 @@ import {
 import SoloWeb from "@/components/SoloWeb";
 import SelectorPeriodo, { periodoDisponible, type Periodo, type PreciosPlan } from "@/components/SelectorPeriodo";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
+import { alDiaNoAplica } from "@/lib/planes";
 
 // Contacto de ventas (transferencia, cambio de plan): el mismo número configurado
 import { enlaceWhatsAppAlDia, enlaceWhatsAppSoporte } from "@/lib/soporte";
@@ -157,9 +158,19 @@ export default function KipuAlDiaPage() {
     );
   }
 
+  // Sociedad u obligado a llevar contabilidad: no puede contratarlo, se avisa arriba
+  // y otra vez al final (antes que lo de producción, que para él no cambia nada)
+  const noAplica = alDiaNoAplica(empresa);
+  const motivoNoAplica = estado?.motivo_no_elegible
+    ?? "Kipu Al Día es solo para personas naturales no obligadas a llevar contabilidad.";
+
   // Elegibilidad, términos y pago (al final de la página de venta)
   const contratarBloque = (
-    !enProduccion ? (
+    noAplica ? (
+      <div className="rounded-xl p-4 text-sm" style={{ ...caja, color: "var(--kipu-muted)" }}>
+        {motivoNoAplica}
+      </div>
+    ) : !enProduccion ? (
       <div className="rounded-xl p-4 text-sm" style={{ ...caja, color: "var(--kipu-muted)" }}>
         Podrás contratarlo cuando tu empresa esté en producción. Mientras tanto, revisa cómo funciona
         o escríbenos por WhatsApp si tienes dudas.
@@ -289,6 +300,21 @@ export default function KipuAlDiaPage() {
         <PanelCliente soloHistorial />
         {/* Terminó el servicio y la clave espera su borrado: puede borrarla antes */}
         {estado?.clave_se_borra_el && esAdmin && <ClaveSri contratado={false} />}
+        {noAplica && (
+          <div className="rounded-xl p-4 space-y-2 bg-superficie border border-borde">
+            <p className="flex items-center gap-2 font-semibold text-texto">
+              <Info size={16} className="shrink-0 text-acento" />
+              Kipu Al Día no está disponible para tu empresa
+            </p>
+            <p className="text-sm text-tenue">{motivoNoAplica}</p>
+            {/* En la app no se ofrecen planes (reglas de las tiendas) */}
+            <SoloWeb>
+              <Link href="/planes" className="inline-flex items-center gap-1.5 text-sm font-medium text-acento">
+                Ver Kipu Pro <ArrowRight size={14} />
+              </Link>
+            </SoloWeb>
+          </div>
+        )}
         <HeroAlDia precio={precio} base={base} periodo={periodo} onContratar={irAContratar} />
         <DemoAlDia ruc={empresa?.ruc} semestral={empresa?.periodo_iva === "SEMESTRAL"} enProduccion={enProduccion} />
         <ComoFunciona />
