@@ -1,7 +1,10 @@
 "use client";
 // components/auth/FormularioEmpresa.tsx
-// Registrar una empresa: 1) datos (con el RUC se buscan solos en el SRI),
-// 2) confirmar. Si el RUC está en pruebas con otra cuenta, el dueño lo recupera
+// Registrar una empresa: 1) datos (con el RUC se buscan solos en el SRI:
+// razón social, nombre comercial, contabilidad; si es RIMPE pregunta cuál; si
+// es especial o agente de retención pide la resolución), 2) confirmar. Nace
+// con su establecimiento (el abierto de número más bajo en el SRI) y su punto
+// de emisión 001. Si el RUC está en pruebas con otra cuenta, el dueño lo recupera
 // con su firma. Lo usan el onboarding (primera empresa) y Nueva empresa (otra
 // más): antes eran dos copias que validaban distinto.
 //   - En el celular los botones quedan fijos abajo, a mano del pulgar; en la
@@ -17,7 +20,7 @@ import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { auth } from "@/lib/firebase";
 import { Building2, CheckCircle2, Search, Loader2, MessageCircle, ShieldCheck, Upload, FileKey } from "lucide-react";
-import { consultarRuc } from "@/lib/consultar-ruc";
+import { consultarRuc, type DatosRuc } from "@/lib/consultar-ruc";
 import { avisoNombre } from "@/lib/identificacion-lookup";
 import { validarIdentificacion } from "@/lib/identificacion";
 import { detalleError } from "@/lib/errores";
@@ -60,7 +63,18 @@ export type DatosEmpresa = {
   ruc: string; razon_social: string; nombre_comercial: string; direccion_matriz: string;
   obligado_contabilidad: string; contribuyente_especial: string;
   descripcion_negocio: string;   // opcional: contexto para clasificar las compras
+  regimen_rimpe: string;         // solo si el SRI dice RIMPE ("" = sin elegir)
+  agente_retencion: string;      // número de resolución, solo si el SRI dice que es agente
 };
+
+// Leyendas del XML (contribuyenteRimpe): las mismas de Configuración (TabEmpresa)
+const RIMPE_OPCIONES = [
+  { valor: "CONTRIBUYENTE RÉGIMEN RIMPE",                   etiqueta: "Emprendedor" },
+  { valor: "CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE", etiqueta: "Negocio popular" },
+];
+
+/** Código del establecimiento con el que nace la empresa (el backend lo decide igual). */
+const codigoEstablecimiento = (sri: DatosRuc | null) => String(sri?.matriz?.numero ?? 1).padStart(3, "0");
 
 /** "Siguiente" en el teclado: al campo que sigue; en el último, envía el formulario. */
 function pasarAlSiguiente(e: React.KeyboardEvent<HTMLFormElement>) {
@@ -88,8 +102,8 @@ export default function FormularioEmpresa({ onCreada, pie }: {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMsg,     setLookupMsg]     = useState("");
   const ultimoRuc = useRef("");   // último RUC autoconsultado, para no repetir
-  // El SRI lo registra como contribuyente especial: se pide el número de resolución
-  const [esEspecial, setEsEspecial] = useState(false);
+  // Lo que dijo el SRI del RUC: especial, agente, RIMPE y su establecimiento
+  const [sri, setSri] = useState<DatosRuc | null>(null);
 
   const [form, setForm] = useState<DatosEmpresa>({
     ruc:                    "",
@@ -99,7 +113,22 @@ export default function FormularioEmpresa({ onCreada, pie }: {
     obligado_contabilidad:  "NO",
     contribuyente_especial: "",
     descripcion_negocio:    "",
+    regimen_rimpe:          "",
+    agente_retencion:       "",
   });
+
+  // Solo vale para el RUC que está escrito (si lo cambian, lo de antes no aplica)
+  const datosSri   = sri && sri.ruc === form.ruc ? sri : null;
+  const esRimpe    = datosSri?.clase === "RMP";
+  const esAgente   = !!datosSri?.agente_retencion;
+  const esEspecial = !!datosSri?.es_contribuyente_especial;
+  const lugarSri   = [datosSri?.matriz?.parroquia, datosSri?.matriz?.canton].filter(Boolean).join(", ");
+  // Lo que se envía: RIMPE y resolución de agente solo si el SRI los dice
+  const datosEnvio: DatosEmpresa = {
+    ...form,
+    regimen_rimpe:    esRimpe  ? form.regimen_rimpe    : "",
+    agente_retencion: esAgente ? form.agente_retencion : "",
+  };
 
   const rucValido = form.ruc.length === 13 && /^\d+$/.test(form.ruc) && form.ruc.endsWith("001");
 
@@ -118,7 +147,7 @@ export default function FormularioEmpresa({ onCreada, pie }: {
     setLookupMsg("");
 
     const { found, datos, error, advertencia } = await consultarRuc(ruc);
-    setEsEspecial(!!datos?.es_contribuyente_especial);
+    setSri(datos);
 
     if (error) {
       setLookupMsg(error);
@@ -149,6 +178,7 @@ export default function FormularioEmpresa({ onCreada, pie }: {
     if (!form.razon_social.trim()) { setError("La razón social es obligatoria."); return false; }
     if (!form.direccion_matriz.trim()) { setError("La dirección es obligatoria."); return false; }
     if (form.direccion_matriz.trim().length < 5) { setError("La dirección debe tener al menos 5 caracteres."); return false; }
+    if (esRimpe && !form.regimen_rimpe) { setError("Elige si en el RIMPE eres emprendedor o negocio popular."); return false; }
     return true;
   };
 
@@ -167,7 +197,7 @@ export default function FormularioEmpresa({ onCreada, pie }: {
     setLoading(true);
     let ok = false;
     try {
-      const res = await api.post("/api/v1/app/emisor/onboarding", { ...form, captcha_token: captcha.token });
+      const res = await api.post("/api/v1/app/emisor/onboarding", { ...datosEnvio, captcha_token: captcha.token });
       ok = true;
       onCreada(res.data?.emisor_id ?? null);
     } catch (err: unknown) {
@@ -228,6 +258,8 @@ export default function FormularioEmpresa({ onCreada, pie }: {
                   placeholder="0000000000001"
                   onChange={(e) => {
                     const val = e.target.value.replace(/\D/g, "");
+                    // Otro RUC: lo elegido para el anterior (RIMPE, resolución) no aplica
+                    if (val !== form.ruc) setForm(f => ({ ...f, regimen_rimpe: "", agente_retencion: "" }));
                     cambiar("ruc", val);
                     setLookupMsg("");
                     // Autobúsqueda al completar un RUC válido (una sola vez por valor)
@@ -275,7 +307,10 @@ export default function FormularioEmpresa({ onCreada, pie }: {
               />
             </Campo>
 
-            <Campo etiqueta="Dirección matriz">
+            <Campo etiqueta="Dirección matriz"
+              ayuda={lugarSri
+                ? `El SRI registra tu establecimiento ${codigoEstablecimiento(datosSri)} en ${lugarSri}: escribe la calle y el número.`
+                : undefined}>
               <Entrada
                 name="direccion_matriz"
                 autoCapitalize="characters"
@@ -296,6 +331,22 @@ export default function FormularioEmpresa({ onCreada, pie }: {
               />
             </div>
 
+            {esRimpe && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-tenue tactil:text-sm">Régimen RIMPE</p>
+                <ChipsFiltro
+                  etiqueta="Régimen RIMPE"
+                  opciones={RIMPE_OPCIONES}
+                  valor={form.regimen_rimpe}
+                  onCambio={(v) => cambiar("regimen_rimpe", v)}
+                />
+                <p className="text-xs text-sutil">
+                  El SRI te registra en el RIMPE: elige el tuyo (sale en tus facturas). Emprendedor:
+                  ingresos hasta $300.000 al año; negocio popular: hasta $20.000.
+                </p>
+              </div>
+            )}
+
             <Campo etiqueta="Contribuyente especial (Nro.)" opcional
               ayuda={esEspecial && !form.contribuyente_especial.trim()
                 ? "El SRI te registra como contribuyente especial: escribe el número de tu resolución."
@@ -308,6 +359,22 @@ export default function FormularioEmpresa({ onCreada, pie }: {
                 onChange={(e) => cambiar("contribuyente_especial", e.target.value)}
               />
             </Campo>
+
+            {esAgente && (
+              <Campo etiqueta="Agente de retención (Nro. de resolución)" opcional
+                ayuda={!form.agente_retencion
+                  ? "El SRI te registra como agente de retención: escribe el número de tu resolución (solo dígitos)."
+                  : undefined}>
+                <Entrada
+                  teclado="numero"
+                  name="agente_retencion"
+                  enterKeyHint="next"
+                  maxLength={8}
+                  value={form.agente_retencion}
+                  onChange={(e) => cambiar("agente_retencion", e.target.value.replace(/\D/g, "").slice(0, 8))}
+                />
+              </Campo>
+            )}
 
             <Campo etiqueta="¿A qué se dedica tu negocio?" opcional ayuda={AYUDA_NEGOCIO}>
               <Entrada
@@ -340,6 +407,10 @@ export default function FormularioEmpresa({ onCreada, pie }: {
                   { label: "Obligado a contabilidad", value: form.obligado_contabilidad === "SI" ? "Sí" : "No" },
                   ...(form.contribuyente_especial
                     ? [{ label: "Contribuyente especial", value: form.contribuyente_especial }] : []),
+                  ...(datosEnvio.regimen_rimpe
+                    ? [{ label: "RIMPE", value: RIMPE_OPCIONES.find(o => o.valor === datosEnvio.regimen_rimpe)?.etiqueta ?? "" }] : []),
+                  ...(datosEnvio.agente_retencion
+                    ? [{ label: "Agente de retención", value: `Resolución ${datosEnvio.agente_retencion}` }] : []),
                   ...(form.descripcion_negocio.trim()
                     ? [{ label: "Tu negocio", value: form.descripcion_negocio.trim() }] : []),
                 ].map(({ label, value }) => (
@@ -351,8 +422,16 @@ export default function FormularioEmpresa({ onCreada, pie }: {
               </dl>
             </section>
 
+            {/* Nace con su establecimiento y su punto de emisión (el backend usa el mismo código) */}
+            <p className="text-xs leading-relaxed text-tenue">
+              Se crea con el establecimiento <strong className="text-texto">{codigoEstablecimiento(datosSri)}</strong> y
+              su punto de emisión <strong className="text-texto">001</strong>, con la dirección matriz.
+              {(datosSri?.establecimientos_abiertos ?? 0) > 1 &&
+                ` En el SRI tienes ${datosSri?.establecimientos_abiertos} establecimientos abiertos: los demás los agregas en Configuración.`}
+            </p>
+
             {error && <ErrorBox error={error} ruc={form.ruc} />}
-            {recuperar && <RecuperarConFirma form={form} onListo={() => onCreada(null)} />}
+            {recuperar && <RecuperarConFirma form={datosEnvio} onListo={() => onCreada(null)} />}
             {!recuperar && captcha.widget}
           </div>
         )}
