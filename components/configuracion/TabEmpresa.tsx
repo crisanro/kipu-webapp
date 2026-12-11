@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import api from "@/lib/api";
+import { detalleError } from "@/lib/errores";
 import Checklist, { HealthData } from "@/components/Checklist";
 import { refrescarEmpresaActual } from "@/lib/empresa";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
@@ -413,8 +414,11 @@ export function ImpuestosEmpresa({ legal, onActualizar }: {
       });
       avisos.exito("Leyendas guardadas");
       onActualizar();
-    } catch {
-      avisos.error("No se pudieron guardar las leyendas. Intenta de nuevo.");
+    } catch (e: unknown) {
+      // 400 (p. ej. negocio popular en una sociedad): el backend dice por qué
+      const porDefecto = "No se pudieron guardar las leyendas. Intenta de nuevo.";
+      const rechazo = (e as { response?: { status?: number } })?.response?.status === 400;
+      avisos.error(rechazo ? detalleError(e, porDefecto) : porDefecto);
     } finally {
       setGuardandoLeyenda(false);
     }
