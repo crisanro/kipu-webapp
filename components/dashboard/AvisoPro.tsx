@@ -5,6 +5,7 @@
 // components/shell/AvisoShell.tsx, como el aviso de menor prioridad.
 
 import { ES_APP_NATIVA } from "@/lib/plataforma";
+import { alDiaNoAplica } from "@/lib/planes";
 
 // Páginas de venta o internas: ahí no hace falta el aviso. El dashboard tiene su
 // propio recuadro del plan (gratis o suscripción inactiva), con lo mismo; /uso-justo
@@ -23,18 +24,19 @@ const MENSAJES: [string, string][] = [
   ["/api-keys",             "Con Kipu Pro tus integraciones (WooCommerce, tu sistema) tienen 300 comprobantes al mes incluidos, sin gastar créditos."],
   ["/configuracion",        "Con Kipu Pro sumas usuarios y tus facturas salen sin la marca de Kipu."],
 ];
-const GENERAL =
-  "Kipu Pro: facturas sin límite, el 104 completo con alertas, la renta y varios usuarios. "
-  + "O que el equipo de Kipu declare por ti con Kipu Al Día.";
+const GENERAL = "Kipu Pro: facturas sin límite, el 104 completo con alertas, la renta y varios usuarios.";
+// Solo a quien puede contratarlo (personas naturales no obligadas: lib/planes.ts)
+const GENERAL_AL_DIA = " O que el equipo de Kipu declare por ti con Kipu Al Día.";
 
 /** Qué decir de Kipu Pro en esta página, o null si no corresponde. */
 export function textoAvisoPro(
   pathname: string,
-  empresa: { suscripcion_activa?: boolean | null } | null | undefined,
+  empresa: (Parameters<typeof alDiaNoAplica>[0] & { suscripcion_activa?: boolean | null }) | null | undefined,
 ): string | null {
   // En la app de las tiendas no se ofrecen planes (ver components/SoloWeb.tsx)
   if (ES_APP_NATIVA) return null;
   if (!empresa || empresa.suscripcion_activa) return null;
   if (OCULTO_EN.some((r) => pathname.startsWith(r))) return null;
-  return MENSAJES.find(([r]) => pathname.startsWith(r))?.[1] ?? GENERAL;
+  return MENSAJES.find(([r]) => pathname.startsWith(r))?.[1]
+    ?? GENERAL + (alDiaNoAplica(empresa) ? "" : GENERAL_AL_DIA);
 }

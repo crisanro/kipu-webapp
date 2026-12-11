@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { dosDecimales } from "@/lib/dinero";
 import { URL_TERMINOS } from "@/lib/config";
-import { INCLUYE_PRO, INCLUYE_AL_DIA, SISTEMA_AL_DIA, GRATIS_INCLUYE, GRATIS_NO_INCLUYE } from "@/lib/planes";
+import { INCLUYE_PRO, INCLUYE_AL_DIA, SISTEMA_AL_DIA, GRATIS_INCLUYE, GRATIS_NO_INCLUYE, alDiaNoAplica } from "@/lib/planes";
 import { Girando } from "@/components/ui/Esqueleto";
 
 interface EstadoSub {
@@ -194,6 +194,8 @@ export default function PlanesPage() {
   const esAlDia       = !!sub?.activa && sub.plan === "AL_DIA";
   const verPro        = !sub?.activa || sub.cancel_at_period_end;
   const verAlDia      = !esAlDia;
+  // Sociedad u obligado a llevar contabilidad: Al Día se ve, pero como no disponible y después de Pro
+  const alDiaNoVa     = !esAlDia && alDiaNoAplica(empresa);
 
   // Mensual / Anual: el selector apaga una opción solo si ninguna tarjeta visible la
   // ofrece; cada tarjeta usa su propio periodo (si el Pro no tiene mensual, la suya
@@ -490,8 +492,9 @@ export default function PlanesPage() {
                 </div>
               )}
 
-              {/* Opciones: Kipu Al Día (recomendado) y Kipu Pro, lado a lado */}
-              {verPro && verAlDia && (
+              {/* Opciones: Kipu Al Día (recomendado) y Kipu Pro, lado a lado. A quien no
+                  puede contratar Al Día no se le pregunta quién declara: su opción es Pro */}
+              {verPro && verAlDia && !alDiaNoVa && (
                 <div className="text-center pt-2">
                   <p className="text-base font-bold text-texto">¿Quién presenta tus declaraciones?</p>
                   <p className="text-sm text-tenue">
@@ -517,6 +520,7 @@ export default function PlanesPage() {
                   enProduccion={enProduccion}
                   esAdmin={esAdmin}
                   tienePro={!!sub?.activa && !esAlDia}
+                  noAplica={alDiaNoVa}
                 />
               )}
               {verPro && (
@@ -831,9 +835,10 @@ function AhorroAnual({ precios }: { precios: PreciosPlan | null | undefined }) {
 
 // ── Tarjeta Kipu Al Día (la recomendada) ─────────────────────────────────────
 // Los términos y el pago están en /al-dia: aquí se presenta y se lleva allá.
-function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin, tienePro }: {
+function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin, tienePro, noAplica }: {
   estado: EstadoAlDia | null; precios: PreciosPlan | null; periodo: Periodo;
   enProduccion: boolean; esAdmin: boolean; tienePro: boolean;
+  noAplica: boolean;   // sociedad u obligado a llevar contabilidad (lib/planes.ts: alDiaNoAplica)
 }) {
   // El mismo Mensual / Anual de arriba; si Al Día no se ofrece en ese, el otro
   const periodo = periodoDisponible(precios, pedido);
@@ -841,8 +846,10 @@ function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin,
   const base  = precios?.[periodo]?.base  ?? null;   // sin IVA (el backend lo saca con IVA_RATE del .env)
   const unidad = periodo === "ANUAL" ? "año" : "mes";
 
-  // Por qué no se puede contratar todavía (la producción primero, como en Pro)
-  const bloqueo = !enProduccion
+  // Por qué no se puede contratar (quien no aplica lo sabe primero; después, la producción, como en Pro)
+  const bloqueo = noAplica
+    ? estado?.motivo_no_elegible ?? "Kipu Al Día es solo para personas naturales no obligadas a llevar contabilidad."
+    : !enProduccion
     ? "Disponible solo en producción"
     : !esAdmin
     ? "Solo el administrador de la empresa puede contratarlo"
@@ -851,20 +858,31 @@ function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin,
 
   return (
     <div
-      className="relative rounded-xl p-6 flex flex-col"
-      style={{
+      className={noAplica
+        ? "relative rounded-xl p-6 flex flex-col bg-superficie border border-borde opacity-75 order-last"
+        : "relative rounded-xl p-6 flex flex-col"}
+      style={noAplica ? undefined : {
         background: "linear-gradient(180deg, color-mix(in srgb, var(--kipu-accent) 7%, var(--kipu-surface)), var(--kipu-surface) 45%)",
         border: "2px solid var(--kipu-accent)",
         boxShadow: "0 12px 28px -12px color-mix(in srgb, var(--kipu-accent) 35%, transparent)",
       }}
     >
       <div className="absolute -top-3 left-5">
-        <span
-          className="flex items-center gap-1.5 text-white text-xs px-3 py-1 rounded-full font-semibold shadow-lg bg-acento"
-        >
-          <Star size={11} className="fill-white" />
-          Recomendado · Kipu Al Día
-        </span>
+        {noAplica ? (
+          <span
+            className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-full font-semibold bg-superficie text-tenue border border-borde"
+          >
+            <MinusCircle size={11} />
+            Solo para personas naturales · Kipu Al Día
+          </span>
+        ) : (
+          <span
+            className="flex items-center gap-1.5 text-white text-xs px-3 py-1 rounded-full font-semibold shadow-lg bg-acento"
+          >
+            <Star size={11} className="fill-white" />
+            Recomendado · Kipu Al Día
+          </span>
+        )}
       </div>
 
       <div className="mt-3 mb-5">
