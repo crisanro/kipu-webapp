@@ -6,6 +6,8 @@
 //     elige el primero).
 //   - Nuevo cliente: en una hoja con campos grandes y el teclado correcto; si en
 //     el buscador se escribió una cédula/RUC o un nombre, la hoja ya lo trae.
+//     El nombre se busca solo cuando la cédula/RUC queda completa y válida (la
+//     lupa queda para reintentar); no pisa un nombre escrito a mano.
 //   - La hoja pide la dirección (opcional): sale en el XML y en el RIDE.
 //   - `proveedor` (liquidación de compra): el SRI no acepta RUC ni consumidor
 //     final, así que no se ofrecen.
@@ -13,7 +15,7 @@ import { useRef, useEffect, useCallback, useMemo, useState } from "react";
 import { validarIdentificacion, opcionesTipoId, TECLADO_ID, esCorreoValido } from "@/lib/identificacion";
 import api from "@/lib/api";
 import { Search, User, X, Loader2, Plus, Clock } from "lucide-react";
-import { lookupIdentificacion, avisoNombre, avisoEstado, type DatosIdentificacion } from "@/lib/identificacion-lookup";
+import { avisoNombre, useBuscarNombre } from "@/lib/identificacion-lookup";
 import { useAuthStore } from "@/store/auth.store";
 import Hoja from "@/components/ui/Hoja";
 import Boton from "@/components/ui/Boton";
@@ -108,10 +110,14 @@ export default function ClienteSelector({
 
   // Hoja "Nuevo cliente": se edita un borrador y se entrega al confirmar
   const [borrador,      setBorrador]      = useState<ClienteNuevo | null>(null);
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupMsg,     setLookupMsg]     = useState("");
-  // Lo que dijo la última búsqueda (para ofrecer facturar con su RUC)
-  const [lookupDatos,   setLookupDatos]   = useState<DatosIdentificacion | null>(null);
+
+  // Nombre por cédula/RUC: se busca solo al completarla (lib/identificacion-lookup.ts)
+  const nombreSri = useBuscarNombre({
+    tipo:           borrador?.tipo_identificacion_sri ?? "",
+    identificacion: borrador?.identificacion ?? "",
+    nombre:         borrador?.razon_social ?? "",
+    onNombre:       (nombre) => setBorrador(b => b ? { ...b, razon_social: nombre } : b),
+  });
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -123,13 +129,6 @@ export default function ClienteSelector({
     !!borrador?.razon_social.trim() &&
     (validacion.ok || borrador?.identificacion === "") &&
     !emailInvalido;
-
-  // Solo cédula o RUC son buscables (todos los planes; el backend pone los límites)
-  const puedeBuscar =
-    !!borrador &&
-    ["04", "05"].includes(borrador.tipo_identificacion_sri) &&
-    validacion.ok &&
-    !lookupLoading;
 
   // ── Búsqueda clientes ────────────────────────────────────────────────────
   const buscar = useCallback(async (q: string) => {
@@ -152,31 +151,9 @@ export default function ClienteSelector({
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [query, buscar]);
 
-  // ── Lookup identificación ────────────────────────────────────────────────
-  const handleLookup = async () => {
-    if (!borrador || !puedeBuscar) return;
-    setLookupLoading(true);
-    setLookupMsg("");
-    const result = await lookupIdentificacion(borrador.identificacion);
-    setLookupDatos(result.datos);
-    if (result.error) {
-      setLookupMsg(result.error);
-    } else if (result.found && result.nombre) {
-      setBorrador({ ...borrador, razon_social: result.nombre });
-      setLookupMsg(avisoEstado(result.datos) ?? "✓ Encontrado");
-    } else {
-      setLookupMsg(result.advertencia ?? "No encontrado — escribe el nombre");
-    }
-    setLookupLoading(false);
-  };
-
   // La identificación queda como se escribió: cambiar a su RUC es decisión del usuario
-  const usarRuc = () => {
-    if (!borrador || !lookupDatos?.ruc) return;
-    setBorrador({ ...borrador, tipo_identificacion_sri: "04", identificacion: lookupDatos.ruc });
-    setLookupDatos(null);
-    setLookupMsg("Se facturará con su RUC.");
-  };
+  const usarRuc = () => nombreSri.usarRuc((ruc) =>
+    setBorrador(b => b ? { ...b, tipo_identificacion_sri: "04", identificacion: ruc } : b));
 
   // ── Handlers ──────────────────────────────────────────────────────────────
   const seleccionar = (c: Cliente) => {
@@ -201,8 +178,7 @@ export default function ClienteSelector({
   };
 
   const abrirNuevo = () => {
-    setLookupMsg("");
-    setLookupDatos(null);
+    nombreSri.reiniciar();
     setBorrador(borradorDesde(query, proveedor));
   };
 
@@ -327,14 +303,13 @@ export default function ClienteSelector({
               valor={borrador.tipo_identificacion_sri}
               onCambio={(tipo) => {
                 setBorrador({ ...borrador, tipo_identificacion_sri: tipo, identificacion: "" });
-                setLookupMsg("");
-                setLookupDatos(null);
+                nombreSri.reiniciar();
               }}
             />
             <Campo
               etiqueta={TIPOS_ID.find(t => t.valor === borrador.tipo_identificacion_sri)?.etiqueta ?? "Identificación"}
               error={validacion.error || null}
-              ayuda={lookupMsg || undefined}
+              ayuda={nombreSri.mensaje || undefined}
             >
               <Entrada
                 teclado={TECLADO_ID[borrador.tipo_identificacion_sri] ?? "texto"}
@@ -346,22 +321,21 @@ export default function ClienteSelector({
                     ? e.target.value.replace(/\D/g, "")
                     : e.target.value.toUpperCase();
                   setBorrador({ ...borrador, identificacion: val });
-                  setLookupMsg("");
-                  setLookupDatos(null);
+                  nombreSri.reiniciar();
                 }}
                 sufijo={["04", "05"].includes(borrador.tipo_identificacion_sri) ? (
                   <BotonIcono
                     etiqueta="Buscar el nombre"
-                    icono={lookupLoading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+                    icono={nombreSri.cargando ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
                     tamano="sm"
-                    onClick={handleLookup}
-                    disabled={!puedeBuscar}
+                    onClick={() => void nombreSri.buscar()}
+                    disabled={!nombreSri.puedeBuscar}
                     className="-mr-2"
                   />
                 ) : undefined}
               />
             </Campo>
-            {!proveedor && borrador.tipo_identificacion_sri === "05" && lookupDatos?.tiene_ruc && (
+            {!proveedor && borrador.tipo_identificacion_sri === "05" && nombreSri.datos?.tiene_ruc && (
               <div className="flex flex-wrap items-center gap-2 text-xs text-sutil">
                 Este cliente tiene RUC.
                 <Boton variante="secundario" tamano="sm" onClick={usarRuc}>Facturar con RUC</Boton>
