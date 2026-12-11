@@ -4,6 +4,8 @@
 // datos abiertos del SRI y el worker del backend los carga en catastro_ruc
 // (app/services/catastro_service.py en kipu-core1). El archivo va en partes al
 // backend, que las pasa a R2: el navegador nunca habla con R2.
+// "Por provincia" avisa cuando los datos de una provincia pasan de N días (el SRI
+// publica cada mes): nuestro catastro es una copia y se queda viejo si no se sube.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -37,6 +39,15 @@ interface Importacion {
   terminado_en:                string | null;
 }
 
+/** Qué tan al día está una provincia: su última importación terminada. */
+interface Provincia {
+  provincia:    string;
+  datos_sri_al: string | null;   // AAAA-MM-DD: la actualización más reciente que trae el CSV
+  importado_el: string;          // AAAA-MM-DD
+  dias:         number;          // desde los datos (o desde la importación si el CSV no trae fecha)
+  vieja:        boolean;
+}
+
 interface Subida {
   nombre:     string;
   progreso:   number;          // 0 a 100
@@ -60,13 +71,22 @@ const numero = (n: number) => n.toLocaleString("es-EC");
 const fecha = (iso: string) =>
   new Date(iso).toLocaleString("es-EC", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const megas = (b: number) => `${(b / 1024 / 1024).toLocaleString("es-EC", { maximumFractionDigits: 1 })} MB`;
+/** "AAAA-MM-DD" como fecha local (new Date() la leería en UTC: un día antes en Ecuador). */
+const dia = (iso: string) => {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(a, m - 1, d).toLocaleDateString("es-EC", { day: "numeric", month: "short", year: "numeric" });
+};
 
-type Lectura = { lista?: Importacion[]; total?: number; error?: string; prohibido?: boolean };
+type Lectura = {
+  lista?: Importacion[]; total?: number; provincias?: Provincia[]; diasViejo?: number;
+  error?: string; prohibido?: boolean;
+};
 
 async function leer(): Promise<Lectura> {
   try {
     const res = await api.get("/api/v1/admin/catastro/importaciones");
-    return { lista: res.data.data ?? [], total: res.data.rucs_en_catastro_aprox ?? 0 };
+    return { lista: res.data.data ?? [], total: res.data.rucs_en_catastro_aprox ?? 0,
+             provincias: res.data.provincias ?? [], diasViejo: res.data.dias_catastro_viejo };
   } catch (e) {
     const status = (e as { response?: { status?: number } })?.response?.status;
     if (status === 403) return { prohibido: true };
@@ -111,6 +131,9 @@ export default function AdminCatastroPage() {
   const [cargando,  setCargando]  = useState(true);
   const [subidas,   setSubidas]   = useState<Subida[]>([]);
   const [ocupado,   setOcupado]   = useState<number | null>(null);
+  const [provincias, setProvincias] = useState<Provincia[]>([]);
+  const [diasViejo,  setDiasViejo]  = useState<number | null>(null);
+  const viejas = provincias.filter((p) => p.vieja);
 
   const subiendo = subidas.some((s) => s.estado === "esperando" || s.estado === "subiendo");
   const hayEnCurso = subiendo || (lista ?? []).some((i) => EN_CURSO.includes(i.estado));
@@ -119,6 +142,8 @@ export default function AdminCatastroPage() {
     if (r.prohibido) { router.replace("/dashboard"); return; }
     if (r.lista) setLista(r.lista);
     if (r.total !== undefined) setTotal(r.total);
+    if (r.provincias) setProvincias(r.provincias);
+    if (r.diasViejo !== undefined) setDiasViejo(r.diasViejo);
     setError(r.error ?? null);
     setCargando(false);
   }, [router]);
@@ -237,6 +262,61 @@ export default function AdminCatastroPage() {
 
       {error && (
         <p className="text-xs rounded-lg px-3 py-2 bg-peligro-suave text-peligro">{error}</p>
+      )}
+
+      {/* Catastro viejo: el SRI publica cada mes y nuestra copia no se actualiza sola */}
+      {viejas.length > 0 && (
+        <div className="flex items-start gap-3 rounded-xl px-4 py-3 bg-alerta/10 border border-alerta/20">
+          <AlertTriangle size={16} className="shrink-0 mt-0.5 text-alerta" aria-hidden />
+          <p className="text-xs text-alerta-texto">
+            <strong>
+              {viejas.length === 1 ? `${viejas[0].provincia} tiene` : `${viejas.length} provincias tienen`} datos
+              de hace más de {diasViejo} días.
+            </strong>{" "}
+            Descarga el CSV nuevo de los datos abiertos del SRI y súbelo aquí: mientras tanto, lo que Kipu sugiere
+            (nombres, RIMPE, establecimientos) puede no estar al día.
+          </p>
+        </div>
+      )}
+
+      {provincias.length > 0 && (
+        <div className="rounded-xl overflow-hidden bg-superficie border border-borde">
+          <h3 className="px-4 py-3 text-sm font-semibold text-texto border-b border-borde">Por provincia</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-left text-sutil">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Provincia</th>
+                  <th className="px-4 py-2 font-medium">Datos del SRI al</th>
+                  <th className="px-4 py-2 font-medium">Importada el</th>
+                  <th className="px-4 py-2 font-medium">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {provincias.map((p) => (
+                  <tr key={p.provincia} className="border-t border-borde">
+                    <td className="px-4 py-2 font-medium text-texto whitespace-nowrap">{p.provincia}</td>
+                    <td className="px-4 py-2 text-tenue whitespace-nowrap">
+                      {p.datos_sri_al ? dia(p.datos_sri_al) : "Sin fecha en el archivo"}
+                    </td>
+                    <td className="px-4 py-2 text-tenue whitespace-nowrap">{dia(p.importado_el)}</td>
+                    <td className="px-4 py-2 whitespace-nowrap">
+                      {p.vieja ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-alerta-texto">
+                          <AlertTriangle size={12} aria-hidden /> Vieja · {numero(p.dias)} días
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 font-semibold text-exito">
+                          <CheckCircle2 size={12} aria-hidden /> Al día · {numero(p.dias)} días
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {subidas.length > 0 && (
