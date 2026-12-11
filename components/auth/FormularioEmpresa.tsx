@@ -34,13 +34,15 @@ const PASOS = ["Empresa", "Confirmar"];
 // ── Soporte: fallas que bloquean, para todos (lib/soporte.ts) ─────────────────
 const waSoporte = (texto: string) => enlaceWhatsAppFalla(texto, auth.currentUser?.email);
 
-/** Mayúsculas, sin tildes ni caracteres que el SRI no acepta. */
+/** Mayúsculas, con Ñ y tildes, sin caracteres que el SRI no acepta: lo mismo que
+ *  mayusculas() del backend (app/utils/texto.py). Otras letras con acento (À, Ç…)
+ *  lo pierden; un "¿" del catastro se quita. */
+const CON_ACENTO = "ÁÉÍÓÚÜÑ";
 const limpiarTexto = (texto: string): string =>
-  texto
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/[^A-Z0-9\s.,\-/#&]/g, "")
+  [...texto.toUpperCase().normalize("NFC")]
+    .map((c) => (CON_ACENTO.includes(c) ? c : c.normalize("NFD").replace(/\p{Diacritic}/gu, "")))
+    .join("")
+    .replace(/[^A-Z0-9ÁÉÍÓÚÜÑ\s.,\-/#&]/g, "")
     .replace(/\s+/g, " ")
     .trimStart();
 
