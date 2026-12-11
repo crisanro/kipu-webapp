@@ -1,43 +1,65 @@
 // lib/identificacion-lookup.ts
 //
-// Busca el nombre de un cliente por cédula (10) o RUC (13).
-// Todo ocurre en el backend: cache compartida (sujetos_global) → proveedor
-// externo de pago, con límite por cuenta. El navegador ya no llama a ningún
-// servicio de terceros ni escribe nombres en la cache.
-
-// Solo las cuentas que pagan (suscripción o créditos) buscan nombres de terceros:
-// las demás escriben el nombre a mano y no ven el buscador (useBuscaNombres).
+// Busca el nombre de un cliente por cédula (10) o RUC (13), para todos los planes.
+// Todo ocurre en el backend: base de nombres (sujetos_global) y catastro del SRI,
+// con límites anti-scraping por cuenta y por IP. El navegador no llama a ningún
+// servicio de terceros ni escribe nombres en la base.
 
 import api from "@/lib/api";
-import { useAuthStore } from "@/store/auth.store";
-import { ES_APP_NATIVA } from "@/lib/plataforma";
 
-/** ¿Esta empresa puede buscar nombres por cédula/RUC? Misma regla que el backend. */
-export function useBuscaNombres(): boolean {
-  return useAuthStore((s) => !!s.empresa && (s.empresa.suscripcion_activa || (s.empresa.balance_api ?? 0) > 0));
-}
-
-/** Lo que se le dice a quien no busca nombres. En la app no se nombra el plan
- *  (las tiendas no permiten invitar a comprar fuera de ellas). */
-export function textoNombreAMano(): string {
-  return ES_APP_NATIVA
-    ? "Escribe el nombre como aparece en su cédula o RUC."
-    : "Escribe el nombre como aparece en su cédula o RUC. Con Kipu Pro lo completamos solo.";
+/** Lo que el backend sabe de una cédula/RUC (del catastro del SRI). */
+export interface DatosIdentificacion {
+  razon_social:           string;
+  fuente:                 "base" | "catastro";
+  tipo:                   "04" | "05";          // como se escribió: una cédula sigue siendo cédula
+  estado:                 string | null;        // ACTIVO, SUSPENDIDO, PASIVO (null: no está en el catastro)
+  tipo_contribuyente:     string | null;        // PERSONA NATURAL, SOCIEDAD
+  clase:                  string | null;
+  obligado_contabilidad:  boolean | null;
+  agente_retencion:       boolean | null;
+  contribuyente_especial: boolean | null;
+  requiere_revision:      boolean;
+  motivo_revision:        "interrogacion" | "largo" | null;
+  /** Solo al buscar una cédula: la persona tiene RUC activo (se ofrece, nunca se cambia solo). */
+  tiene_ruc?:             boolean;
+  ruc?:                   string | null;
 }
 
 export interface LookupResult {
-  found:  boolean;
-  nombre: string | null;
-  error:  string | null;
+  found:       boolean;
+  nombre:      string | null;
+  datos:       DatosIdentificacion | null;
+  error:       string | null;
+  /** RUC que no está en el catastro y no cumple el dígito verificador. */
+  advertencia: string | null;
+}
+
+/** Largo máximo del nombre del comprador en el XML del SRI. */
+export const LARGO_MAX_NOMBRE = 300;
+
+/** Aviso sobre el nombre escrito o encontrado, o null si está bien. */
+export function avisoNombre(nombre: string): string | null {
+  if (nombre.includes("¿"))
+    return "El SRI trae este nombre con un signo dañado (¿), casi siempre una Ñ. Corrígelo antes de guardar.";
+  if (nombre.length > LARGO_MAX_NOMBRE)
+    return `El nombre tiene ${nombre.length} caracteres y el SRI acepta ${LARGO_MAX_NOMBRE}. Acórtalo antes de guardar.`;
+  return null;
+}
+
+/** Aviso por el estado del RUC buscado (no aplica a una cédula). */
+export function avisoEstado(datos: DatosIdentificacion | null): string | null {
+  if (!datos || datos.tipo !== "04" || !datos.estado || datos.estado === "ACTIVO") return null;
+  return `Este RUC está ${datos.estado.toLowerCase()} en el SRI.`;
 }
 
 export async function lookupIdentificacion(
   identificacion: string
 ): Promise<LookupResult> {
   const id = (identificacion || "").replace(/\D/g, "");
+  const vacio = { found: false, nombre: null, datos: null, advertencia: null };
 
   if (id.length !== 10 && id.length !== 13) {
-    return { found: false, nombre: null, error: "Identificación incompleta." };
+    return { ...vacio, error: "Identificación incompleta." };
   }
 
   try {
@@ -45,12 +67,13 @@ export async function lookupIdentificacion(
       `/api/v1/app/clientes/identificaciones/lookup?id=${id}`
     );
     if (res.data?.found) {
-      return { found: true, nombre: res.data.data.razon_social, error: null };
+      const datos = res.data.data as DatosIdentificacion;
+      return { found: true, nombre: datos.razon_social, datos, error: null, advertencia: null };
     }
-    // El backend puede devolver un error (límite alcanzado) o un aviso
-    // (cuenta gratuita: el nombre no está en la base y no se consulta al proveedor)
-    return { found: false, nombre: null, error: res.data?.error ?? res.data?.aviso ?? null };
+    // Un error (límite alcanzado, identificación inválida) o, para un RUC que no
+    // está, una advertencia de revisar el número
+    return { ...vacio, error: res.data?.error ?? null, advertencia: res.data?.advertencia ?? null };
   } catch {
-    return { found: false, nombre: null, error: "Error al consultar." };
+    return { ...vacio, error: "Error al consultar." };
   }
 }

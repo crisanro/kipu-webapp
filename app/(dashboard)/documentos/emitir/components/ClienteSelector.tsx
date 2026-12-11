@@ -13,7 +13,7 @@ import { useRef, useEffect, useCallback, useMemo, useState } from "react";
 import { validarIdentificacion, opcionesTipoId, TECLADO_ID, esCorreoValido } from "@/lib/identificacion";
 import api from "@/lib/api";
 import { Search, User, X, Loader2, Plus, Clock } from "lucide-react";
-import { lookupIdentificacion, useBuscaNombres, textoNombreAMano } from "@/lib/identificacion-lookup";
+import { lookupIdentificacion, avisoNombre, avisoEstado, type DatosIdentificacion } from "@/lib/identificacion-lookup";
 import { useAuthStore } from "@/store/auth.store";
 import Hoja from "@/components/ui/Hoja";
 import Boton from "@/components/ui/Boton";
@@ -110,11 +110,10 @@ export default function ClienteSelector({
   const [borrador,      setBorrador]      = useState<ClienteNuevo | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMsg,     setLookupMsg]     = useState("");
+  // Lo que dijo la última búsqueda (para ofrecer facturar con su RUC)
+  const [lookupDatos,   setLookupDatos]   = useState<DatosIdentificacion | null>(null);
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Buscar nombres de terceros es de las cuentas que pagan (lib/identificacion-lookup.ts)
-  const buscaNombres = useBuscaNombres();
 
   const validacion = borrador
     ? validarIdentificacion(borrador.tipo_identificacion_sri, borrador.identificacion)
@@ -125,9 +124,8 @@ export default function ClienteSelector({
     (validacion.ok || borrador?.identificacion === "") &&
     !emailInvalido;
 
-  // Solo cédula o RUC natural son buscables
+  // Solo cédula o RUC son buscables (todos los planes; el backend pone los límites)
   const puedeBuscar =
-    buscaNombres &&
     !!borrador &&
     ["04", "05"].includes(borrador.tipo_identificacion_sri) &&
     validacion.ok &&
@@ -160,15 +158,24 @@ export default function ClienteSelector({
     setLookupLoading(true);
     setLookupMsg("");
     const result = await lookupIdentificacion(borrador.identificacion);
+    setLookupDatos(result.datos);
     if (result.error) {
       setLookupMsg(result.error);
     } else if (result.found && result.nombre) {
       setBorrador({ ...borrador, razon_social: result.nombre });
-      setLookupMsg("✓ Encontrado");
+      setLookupMsg(avisoEstado(result.datos) ?? "✓ Encontrado");
     } else {
-      setLookupMsg("No encontrado — escribe el nombre");
+      setLookupMsg(result.advertencia ?? "No encontrado — escribe el nombre");
     }
     setLookupLoading(false);
+  };
+
+  // La identificación queda como se escribió: cambiar a su RUC es decisión del usuario
+  const usarRuc = () => {
+    if (!borrador || !lookupDatos?.ruc) return;
+    setBorrador({ ...borrador, tipo_identificacion_sri: "04", identificacion: lookupDatos.ruc });
+    setLookupDatos(null);
+    setLookupMsg("Se facturará con su RUC.");
   };
 
   // ── Handlers ──────────────────────────────────────────────────────────────
@@ -195,6 +202,7 @@ export default function ClienteSelector({
 
   const abrirNuevo = () => {
     setLookupMsg("");
+    setLookupDatos(null);
     setBorrador(borradorDesde(query, proveedor));
   };
 
@@ -320,13 +328,13 @@ export default function ClienteSelector({
               onCambio={(tipo) => {
                 setBorrador({ ...borrador, tipo_identificacion_sri: tipo, identificacion: "" });
                 setLookupMsg("");
+                setLookupDatos(null);
               }}
             />
             <Campo
               etiqueta={TIPOS_ID.find(t => t.valor === borrador.tipo_identificacion_sri)?.etiqueta ?? "Identificación"}
               error={validacion.error || null}
-              ayuda={lookupMsg || (!buscaNombres && ["04", "05"].includes(borrador.tipo_identificacion_sri) && validacion.ok
-                ? textoNombreAMano() : undefined)}
+              ayuda={lookupMsg || undefined}
             >
               <Entrada
                 teclado={TECLADO_ID[borrador.tipo_identificacion_sri] ?? "texto"}
@@ -339,8 +347,9 @@ export default function ClienteSelector({
                     : e.target.value.toUpperCase();
                   setBorrador({ ...borrador, identificacion: val });
                   setLookupMsg("");
+                  setLookupDatos(null);
                 }}
-                sufijo={buscaNombres && ["04", "05"].includes(borrador.tipo_identificacion_sri) ? (
+                sufijo={["04", "05"].includes(borrador.tipo_identificacion_sri) ? (
                   <BotonIcono
                     etiqueta="Buscar el nombre"
                     icono={lookupLoading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
@@ -352,6 +361,12 @@ export default function ClienteSelector({
                 ) : undefined}
               />
             </Campo>
+            {!proveedor && borrador.tipo_identificacion_sri === "05" && lookupDatos?.tiene_ruc && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-sutil">
+                Este cliente tiene RUC.
+                <Boton variante="secundario" tamano="sm" onClick={usarRuc}>Facturar con RUC</Boton>
+              </div>
+            )}
             <Campo etiqueta="Nombre o razón social">
               <Entrada
                 teclado="nombre"
@@ -360,6 +375,9 @@ export default function ClienteSelector({
                 onChange={(e) => setBorrador({ ...borrador, razon_social: e.target.value.toUpperCase() })}
               />
             </Campo>
+            {avisoNombre(borrador.razon_social) && (
+              <p role="status" className="-mt-2 text-xs text-alerta-texto">{avisoNombre(borrador.razon_social)}</p>
+            )}
             <Campo etiqueta="Dirección" opcional>
               <Entrada
                 value={borrador.direccion ?? ""}

@@ -44,7 +44,8 @@ export function validarIdentificacion(
     const prov = parseInt(v.substring(0, 2));
     if ((prov < 1 || prov > 24) && prov !== 30)
       return { ok: false, error: "Provincia inválida (primeros 2 dígitos)." };
-    if (parseInt(v[2]) >= 6)
+    // Hay cédulas reales con tercer dígito 6 (catastro del SRI)
+    if (parseInt(v[2]) > 6)
       return { ok: false, error: "Tercer dígito de cédula inválido." };
     const digitos = v.split("").map(Number);
     const verificador = digitos[9];
@@ -65,23 +66,11 @@ export function validarIdentificacion(
     const prov = parseInt(v.substring(0, 2));
     if ((prov < 1 || prov > 24) && prov !== 30)
       return { ok: false, error: "Provincia inválida (primeros 2 dígitos)." };
+    // Solo el formato: el catastro del SRI tiene RUC vigentes que no cumplen el
+    // dígito verificador. Si el RUC no está, el backend avisa (advertencia).
     const tercero = parseInt(v[2]);
-    if (tercero >= 0 && tercero <= 5) {
-      const digitos = v.substring(0, 10).split("").map(Number);
-      const verificador = digitos[9];
-      let suma = 0;
-      for (let i = 0; i < 9; i++) {
-        let prod = digitos[i] * (i % 2 === 0 ? 2 : 1);
-        if (prod > 9) prod -= 9;
-        suma += prod;
-      }
-      const calc = suma % 10 === 0 ? 0 : 10 - (suma % 10);
-      if (calc !== verificador) return { ok: false, error: "RUC de persona natural inválido." };
-    } else if (tercero === 6 || tercero === 9) {
-      // Jurídico — no se valida dígito verificador
-    } else {
+    if (tercero === 7 || tercero === 8)
       return { ok: false, error: "Tercer dígito de RUC inválido." };
-    }
     return { ok: true, error: "" };
   }
 

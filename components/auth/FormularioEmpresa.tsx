@@ -18,6 +18,7 @@ import api from "@/lib/api";
 import { auth } from "@/lib/firebase";
 import { Building2, CheckCircle2, Search, Loader2, MessageCircle, ShieldCheck, Upload, FileKey } from "lucide-react";
 import { consultarRuc } from "@/lib/consultar-ruc";
+import { avisoNombre } from "@/lib/identificacion-lookup";
 import { validarIdentificacion } from "@/lib/identificacion";
 import { detalleError } from "@/lib/errores";
 import { enlaceWhatsAppFalla } from "@/lib/soporte";
@@ -85,6 +86,8 @@ export default function FormularioEmpresa({ onCreada, pie }: {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMsg,     setLookupMsg]     = useState("");
   const ultimoRuc = useRef("");   // último RUC autoconsultado, para no repetir
+  // El SRI lo registra como contribuyente especial: se pide el número de resolución
+  const [esEspecial, setEsEspecial] = useState(false);
 
   const [form, setForm] = useState<DatosEmpresa>({
     ruc:                    "",
@@ -112,11 +115,13 @@ export default function FormularioEmpresa({ onCreada, pie }: {
     setLookupLoading(true);
     setLookupMsg("");
 
-    const { found, datos, error } = await consultarRuc(ruc);
+    const { found, datos, error, advertencia } = await consultarRuc(ruc);
+    setEsEspecial(!!datos?.es_contribuyente_especial);
 
     if (error) {
       setLookupMsg(error);
     } else if (found && datos) {
+      // Lo que el catastro no trae (dirección, nombre comercial) no borra lo escrito
       setForm((prev) => ({
         ...prev,
         razon_social:           datos.razon_social           || prev.razon_social,
@@ -125,11 +130,12 @@ export default function FormularioEmpresa({ onCreada, pie }: {
         obligado_contabilidad:  datos.obligado_contabilidad  || prev.obligado_contabilidad,
         contribuyente_especial: datos.contribuyente_especial || prev.contribuyente_especial,
       }));
-      setLookupMsg(datos.estado === "ACTIVO"
-        ? "✓ Datos cargados del SRI — revísalos y corrige si hace falta"
-        : `⚠ El RUC figura como ${datos.estado || "no activo"} en el SRI`);
+      // Sin estado: el nombre salió de la base de Kipu, no del catastro
+      setLookupMsg(!datos.estado || datos.estado === "ACTIVO"
+        ? "✓ Datos cargados del SRI — escribe la dirección y revisa lo demás"
+        : `⚠ El RUC figura como ${datos.estado.toLowerCase()} en el SRI`);
     } else {
-      setLookupMsg("No encontrado — ingresa los datos manualmente");
+      setLookupMsg(advertencia ? `⚠ ${advertencia}` : "No encontrado — ingresa los datos manualmente");
     }
 
     setLookupLoading(false);
@@ -252,6 +258,9 @@ export default function FormularioEmpresa({ onCreada, pie }: {
                 placeholder="EMPRESA S.A."
               />
             </Campo>
+            {avisoNombre(form.razon_social) && (
+              <p role="status" className="-mt-2 text-xs text-alerta-texto">{avisoNombre(form.razon_social)}</p>
+            )}
 
             <Campo etiqueta="Nombre comercial" opcional>
               <Entrada
@@ -285,7 +294,10 @@ export default function FormularioEmpresa({ onCreada, pie }: {
               />
             </div>
 
-            <Campo etiqueta="Contribuyente especial (Nro.)" opcional>
+            <Campo etiqueta="Contribuyente especial (Nro.)" opcional
+              ayuda={esEspecial && !form.contribuyente_especial.trim()
+                ? "El SRI te registra como contribuyente especial: escribe el número de tu resolución."
+                : undefined}>
               <Entrada
                 teclado="numero"
                 name="contribuyente_especial"
