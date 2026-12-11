@@ -22,7 +22,7 @@ import {
   Search, Plus, Users,
   Save, AlertCircle, Check, Loader2
 } from "lucide-react";
-import { lookupIdentificacion, useBuscaNombres, textoNombreAMano } from "@/lib/identificacion-lookup";
+import { lookupIdentificacion, avisoNombre, avisoEstado, type DatosIdentificacion } from "@/lib/identificacion-lookup";
 import { NOMBRE_TIPO_ID, validarIdentificacion, esCorreoValido } from "@/lib/identificacion";
 import { tecladoIdentificacion } from "@/lib/teclado";
 import { detalleError } from "@/lib/errores";
@@ -79,8 +79,10 @@ function PersonasContenido() {
 
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMsg,     setLookupMsg]     = useState("");
+  // Lo que dijo la última búsqueda (para ofrecer guardarla con su RUC)
+  const [lookupDatos,   setLookupDatos]   = useState<DatosIdentificacion | null>(null);
 
-  const valId    = validarIdentificacion(form.tipo_identificacion_sri, form.identificacion);
+  const valId   = validarIdentificacion(form.tipo_identificacion_sri, form.identificacion);
   const emailOk  = validarEmail(form.email);
   const puedeGuardar =
     valId.ok &&
@@ -88,10 +90,8 @@ function PersonasContenido() {
     form.razon_social.trim().length > 0 &&
     !saving;
 
-  // Buscar nombres de terceros es de las cuentas que pagan (lib/identificacion-lookup.ts)
-  const buscaNombres = useBuscaNombres();
+  // Buscar el nombre por cédula/RUC: todos los planes (el backend pone los límites)
   const puedeBuscar =
-    buscaNombres &&
     ["04", "05"].includes(form.tipo_identificacion_sri) &&
     valId.ok &&
     !lookupLoading;
@@ -112,6 +112,7 @@ function PersonasContenido() {
   const handleTipoChange = (tipo: string) => {
     setForm({ ...form, tipo_identificacion_sri: tipo, identificacion: "", razon_social: "" });
     setLookupMsg("");
+    setLookupDatos(null);
   };
 
   // ── Lookup ──────────────────────────────────────────────────────────────────
@@ -121,17 +122,26 @@ function PersonasContenido() {
     setLookupMsg("");
 
     const result = await lookupIdentificacion(form.identificacion);
+    setLookupDatos(result.datos);
 
     if (result.error) {
       setLookupMsg(result.error);
     } else if (result.found && result.nombre) {
       setForm((prev) => ({ ...prev, razon_social: result.nombre! }));
-      setLookupMsg("✓ Encontrado");
+      setLookupMsg(avisoEstado(result.datos) ?? "✓ Encontrado");
     } else {
-      setLookupMsg("No encontrado — ingresa el nombre manualmente");
+      setLookupMsg(result.advertencia ?? "No encontrado — ingresa el nombre manualmente");
     }
 
     setLookupLoading(false);
+  };
+
+  // La identificación queda como se escribió: cambiar a su RUC es decisión del usuario
+  const usarRuc = () => {
+    if (!lookupDatos?.ruc) return;
+    setForm((prev) => ({ ...prev, tipo_identificacion_sri: "04", identificacion: lookupDatos.ruc! }));
+    setLookupDatos(null);
+    setLookupMsg("Se guardará con su RUC.");
   };
 
   const handleSave = async () => {
@@ -152,6 +162,7 @@ function PersonasContenido() {
       setShowModal(false);
       setForm(EMPTY_FORM);
       setLookupMsg("");
+      setLookupDatos(null);
     } catch (err: any) {
       setError(detalleError(err, "Error al guardar."));
     } finally {
@@ -164,6 +175,7 @@ function PersonasContenido() {
     setForm(EMPTY_FORM);
     setError("");
     setLookupMsg("");
+    setLookupDatos(null);
   };
 
   // Compu: "/" busca y "n" agrega una persona (lib/useAtajos.ts)
@@ -268,6 +280,7 @@ function PersonasContenido() {
                           : e.target.value.toUpperCase();
                         setForm({ ...form, identificacion: val });
                         setLookupMsg("");
+                        setLookupDatos(null);
                       }}
                       placeholder={
                         form.tipo_identificacion_sri === "04" ? "RUC 13 dígitos" :
@@ -278,12 +291,12 @@ function PersonasContenido() {
                         form.tipo_identificacion_sri === "04" ? 13 :
                         form.tipo_identificacion_sri === "05" ? 10 : 20
                       }
-                      sufijo={valId.ok && form.identificacion && (!buscaNombres || !["04", "05"].includes(form.tipo_identificacion_sri))
+                      sufijo={valId.ok && form.identificacion && !["04", "05"].includes(form.tipo_identificacion_sri)
                         ? <Check size={14} className="text-exito" aria-hidden /> : undefined}
                       className="min-w-0 flex-1"
                     />
-                    {/* Buscar el nombre (solo cuentas que pagan) */}
-                    {buscaNombres && ["04", "05"].includes(form.tipo_identificacion_sri) && (
+                    {/* Buscar el nombre (base de nombres y catastro del SRI) */}
+                    {["04", "05"].includes(form.tipo_identificacion_sri) && (
                       <BotonIcono
                         variante="secundario"
                         etiqueta="Buscar nombre por cédula/RUC"
@@ -300,12 +313,15 @@ function PersonasContenido() {
                       {lookupMsg}
                     </p>
                   )}
-                  {/* Sin buscador: el nombre se escribe a mano */}
-                  {!buscaNombres && ["04", "05"].includes(form.tipo_identificacion_sri) && valId.ok && (
-                    <p className="text-xs text-sutil">{textoNombreAMano()}</p>
-                  )}
                 </Campo>
               </div>
+
+              {form.tipo_identificacion_sri === "05" && lookupDatos?.tiene_ruc && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-sutil">
+                  Esta persona tiene RUC.
+                  <Boton variante="secundario" tamano="sm" onClick={usarRuc}>Guardar con RUC</Boton>
+                </div>
+              )}
 
               <Campo etiqueta="Razón Social / Nombre *">
                 <Entrada
@@ -315,6 +331,9 @@ function PersonasContenido() {
                   placeholder="APELLIDOS NOMBRES o EMPRESA S.A."
                 />
               </Campo>
+              {avisoNombre(form.razon_social) && (
+                <p role="status" className="-mt-2 text-xs text-alerta-texto">{avisoNombre(form.razon_social)}</p>
+              )}
 
               <Campo etiqueta="Email" error={form.email && !emailOk ? "Email inválido." : null}>
                 <Entrada
