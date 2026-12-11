@@ -2,7 +2,7 @@
 
 import { useAvisos } from "@/components/ui/Avisos";
 import Hoja from "@/components/ui/Hoja";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api from "@/lib/api";
 import {
   Plus, Save, Power, Pencil, AlertTriangle
@@ -14,6 +14,23 @@ interface Props {
   estructura:   any[];
   onActualizar: () => void;
 }
+
+// Comparación con nuestro registro del SRI (catastro): puede no estar al día, así
+// que solo sugiere (los abiertos que faltan) y avisa (los cerrados); no cambia nada solo.
+interface EstabSri {
+  codigo:           string;
+  nombre_comercial: string | null;
+  provincia:        string | null;
+  canton:           string | null;
+  parroquia:        string | null;
+}
+interface ComparacionSri {
+  faltan:   EstabSri[];
+  cerrados: string[];   // activos en Kipu que el registro tiene cerrados
+}
+const URL_SRI = "/api/v1/app/estructura/sri";
+
+const lugar = (e: EstabSri) => [e.parroquia, e.canton].filter(Boolean).join(", ");
 
 // ── Modal genérico ─────────────────────────────────────────────────────────────
 // Hoja: en el celular sube desde abajo; en la compu, diálogo centrado
@@ -76,7 +93,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
 
   // ── Modales ──────────────────────────────────────────────────────────────────
   type ModalState =
-    | { tipo: "crearEstab" }
+    | { tipo: "crearEstab"; sri?: EstabSri }   // sri: agregado desde el registro del SRI
     | { tipo: "editarEstab"; estab: any }
     | { tipo: "crearPunto"; estabCodigo: string }
     | { tipo: "editarPunto"; punto: any }
@@ -97,6 +114,17 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
 
   const cerrar = () => { setModal(null); setError(""); };
 
+  // ── Nuestro registro del SRI: se vuelve a comparar cada vez que cambia la estructura
+  const [sri, setSri] = useState<ComparacionSri | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    api.get(URL_SRI)
+      .then((r) => { if (vigente) setSri(r.data?.data ?? null); })
+      .catch(() => { if (vigente) setSri(null); });   // sin datos no se muestra nada
+    return () => { vigente = false; };
+  }, [estructura]);
+  const sriModal = modal?.tipo === "crearEstab" ? modal.sri : undefined;
+
   // ── Crear y editar: guardar, olvidar la estructura guardada y cerrar ─────────
   const BASE = "/api/v1/app/estructura";
   const enviar = async (metodo: "post" | "put", url: string, body: object, porDefecto: string, despues?: () => void) => {
@@ -108,8 +136,14 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
       setError(detalleError(e, porDefecto));
     } finally { setSaving(false); }
   };
-  const crearEstab   = () => enviar("post", `${BASE}/establecimientos`, estabForm, "Error al crear.",
+  // Desde el registro del SRI nace con su punto de emisión 001
+  const crearEstab   = () => enviar("post", `${BASE}/establecimientos`, { ...estabForm, con_punto: !!sriModal },
+                                    "Error al crear.",
                                     () => setEstabForm({ codigo: "001", nombre_comercial: "", direccion: "" }));
+  const agregarDelSri = (e: EstabSri) => {
+    setEstabForm({ codigo: e.codigo, nombre_comercial: e.nombre_comercial ?? "", direccion: "" });
+    setModal({ tipo: "crearEstab", sri: e });
+  };
   const guardarEstab = (id: number) => enviar("put", `${BASE}/establecimientos/${id}`, editEstab, "Error al actualizar.");
   const crearPunto   = () => enviar("post", `${BASE}/puntos-emision`, puntoForm, "Error al crear.");
   const guardarPunto = (id: number) => enviar("put", `${BASE}/puntos-emision/${id}`, editPunto, "Error al actualizar.");
@@ -132,6 +166,36 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-4">
+
+      {/* Abiertos según nuestro registro del SRI que aún no están en Kipu */}
+      {sri && sri.faltan.length > 0 && (
+        <div className="rounded-xl bg-superficie border border-borde px-5 py-4 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-texto">Según nuestro registro del SRI</h2>
+            <p className="text-xs text-sutil">
+              {sri.faltan.length === 1 ? "Tienes este establecimiento abierto, que aún no está"
+                                       : "Tienes estos establecimientos abiertos, que aún no están"} en Kipu.
+              El registro puede no estar al día: agrega solo los que uses.
+            </p>
+          </div>
+          {sri.faltan.map((e) => (
+            <div key={e.codigo} className="flex items-center gap-2">
+              <span className="font-mono text-xs px-2 py-0.5 rounded bg-presionado text-tenue shrink-0">{e.codigo}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-texto truncate">{e.nombre_comercial || "Sin nombre comercial"}</p>
+                {lugar(e) && <p className="text-xs text-sutil truncate">{lugar(e)}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => agregarDelSri(e)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 border border-borde text-acento hover:bg-presionado"
+              >
+                <Plus size={13} /> Agregar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Lista establecimientos */}
       <div
@@ -214,6 +278,17 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
                 </div>
 
                 <p className="text-xs mb-3 text-sutil">{estab.direccion}</p>
+
+                {/* Aviso, no candado: el registro puede no estar al día */}
+                {estab.is_active && sri?.cerrados.includes(estab.codigo) && (
+                  <p className="-mt-1.5 mb-3 flex items-start gap-1.5 text-xs text-alerta-texto">
+                    <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden />
+                    <span>
+                      Según nuestro registro del SRI este establecimiento está cerrado. Si lo reabriste,
+                      ignora este aviso; si no, el SRI podría rechazar lo que factures con él.
+                    </span>
+                  </p>
+                )}
 
                 {/* Puntos de emisión */}
                 <div
@@ -321,7 +396,12 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
 
       {/* Crear establecimiento */}
       {modal?.tipo === "crearEstab" && (
-        <Modal title="Nuevo establecimiento" onClose={cerrar}>
+        <Modal title={sriModal ? `Agregar establecimiento ${sriModal.codigo}` : "Nuevo establecimiento"} onClose={cerrar}>
+          {sriModal ? (
+            <Campo label="Código">
+              <input value={estabForm.codigo} disabled className="w-full px-3 py-2 rounded-lg text-sm" style={inputDisStyle} />
+            </Campo>
+          ) : (
           <Campo label="Código (ej: 001)">
             <input
               value={estabForm.codigo}
@@ -335,6 +415,7 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
               onBlur={e => e.currentTarget.style.borderColor = "var(--kipu-border)"}
             />
           </Campo>
+          )}
           <Campo label="Nombre comercial">
             <input
               value={estabForm.nombre_comercial}
@@ -356,7 +437,16 @@ export default function TabEstructura({ estructura, onActualizar }: Props) {
               onFocus={e => e.currentTarget.style.borderColor = "var(--kipu-accent)"}
               onBlur={e => e.currentTarget.style.borderColor = "var(--kipu-border)"}
             />
+            {sriModal && (
+              <p className="mt-1.5 text-xs text-sutil">
+                {lugar(sriModal) && `Según nuestro registro del SRI está en ${lugar(sriModal)}: escribe la calle y el número. `}
+                Si la dejas vacía se usa la dirección matriz.
+              </p>
+            )}
           </Campo>
+          {sriModal && (
+            <p className="text-xs text-tenue">Se crea con su punto de emisión <strong className="text-texto">001</strong>.</p>
+          )}
           {error && (
             <p
               className="text-xs px-3 py-2 rounded-lg text-peligro bg-peligro-suave"
