@@ -19,6 +19,20 @@ import { Girando } from "@/components/ui/Esqueleto";
 
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString("es-EC", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
+// ── Plan gratis: cuántas lleva este mes (para soporte: "no puedo facturar") ──
+interface FacturasGratisAdmin {
+  plan_pro: boolean; emision_gratis: boolean; limite_mes: number; colchon: number;
+  usados_mes: number; en_colchon: boolean; restantes_mes: number; reinicia_texto: string;
+}
+function textoFacturasGratis(g?: FacturasGratisAdmin | null): string | null {
+  if (!g || !g.emision_gratis) return null;
+  if (g.plan_pro) return "Sin límite (tiene plan)";
+  const estado = g.restantes_mes <= 0 ? " · agotadas"
+    : g.en_colchon ? ` · en cortesía, le quedan ${g.restantes_mes}`
+    : "";
+  return `${g.usados_mes} de ${g.limite_mes} este mes${estado} · se renuevan el ${g.reinicia_texto}`;
+}
+
 // ── Estado de suscripción ───────────────────────────────────────────────────
 const SUB_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; icon: any }> = {
   ACTIVO:    { label: "Activo",    color: "var(--kipu-success)", bg: "color-mix(in srgb, var(--kipu-success) 10%, transparent)", border: "color-mix(in srgb, var(--kipu-success) 20%, transparent)", icon: ShieldCheck },
@@ -542,6 +556,9 @@ export default function AdminEmisorDetallePage() {
               { label: "Firma digital",    value: emisor.firma_ok ? "✅ Configurada" : "❌ Sin firma" },
               { label: "Vence firma",      value: fmtDate(emisor.p12_expiration) },
               { label: "Registro",         value: fmtDate(emisor.created_at) },
+              ...(textoFacturasGratis(emisor.facturas_gratis)
+                ? [{ label: "Facturas gratis", value: textoFacturasGratis(emisor.facturas_gratis) }]
+                : []),
             ].map(({ label, value }) => (
               <div key={label} className="flex justify-between text-sm gap-4">
                 <span className="shrink-0 text-sutil">{label}</span>
