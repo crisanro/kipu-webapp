@@ -1,51 +1,23 @@
 "use client";
 
-// Uso justo del plan gratis: nivel, cuánto lleva la empresa y "Solicitar ampliación".
+// Tus facturas gratis: 25 al mes (se renuevan el día 1) y 5 de cortesía.
 // Dirección fija para enlazar desde otros productos (Wappti):
 //   https://app.kipu.ec/uso-justo?ruc=<RUC>
 // Con ?ruc= se abre esa empresa si el usuario pertenece a ella (si tiene varias);
 // si no pertenece, se avisa y no se cambia nada. Sin sesión, después del login
 // vuelve aquí (lib/volver.ts).
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Gauge, Loader2, Sparkles } from "lucide-react";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
 import { abrirEmpresa } from "@/lib/empresa";
-import SolicitarAmpliacion from "@/components/uso-justo/SolicitarAmpliacion";
+import { BarraGratis, etapa, type FacturasGratis } from "@/components/uso-justo/ContadorGratis";
 import SoloWeb from "@/components/SoloWeb";
-import { ES_APP_NATIVA } from "@/lib/plataforma";
-
-interface UsoJusto {
-  plan_pro:        boolean;
-  emision_gratis:  boolean;
-  nivel:           number;
-  nivel_maximo:    number;
-  limite_mes:      number;
-  limite_dia:      number;
-  colchon:         number;
-  usados_mes:      number;
-  usados_hoy:      number;
-  en_colchon:      boolean;
-  restantes_mes:   number;
-  solicitud:       { estado: string } | null;
-  puede_solicitar: boolean;
-}
 
 const n = (x: number) => x.toLocaleString("es-EC");
-
-function Barra({ usados, limite, extra = 0 }: { usados: number; limite: number; extra?: number }) {
-  const total = limite + extra;
-  const pct   = Math.min(100, Math.round((usados / Math.max(total, 1)) * 100));
-  const color = usados >= total ? "var(--kipu-danger)" : usados >= limite ? "var(--kipu-warning)" : "var(--kipu-accent)";
-  return (
-    <div className="h-2 rounded-full overflow-hidden bg-texto/8">
-      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
-    </div>
-  );
-}
 
 export default function UsoJustoPage() {
   const params   = useSearchParams();
@@ -53,7 +25,7 @@ export default function UsoJustoPage() {
   const empresa  = useAuthStore((s) => s.empresa);
   const empresas = useAuthStore((s) => s.empresas);
 
-  const [datos,  setDatos]  = useState<UsoJusto | null>(null);
+  const [datos,  setDatos]  = useState<FacturasGratis | null>(null);
   const [error,  setError]  = useState<string | null>(null);
 
   // ?ruc= de otra empresa del usuario: se abre esa (misma recarga que el selector de empresas)
@@ -67,18 +39,12 @@ export default function UsoJustoPage() {
     abrirEmpresa(destino, "/uso-justo", { reemplazar: true });
   }, [destino]);
 
-  const cargar = useCallback(() => {
-    return api.get("/api/v1/app/uso-justo")
-      .then((r) => { setDatos(r.data.data); setError(null); })
-      .catch(() => setError("No pudimos cargar tu uso justo. Vuelve a intentar en un momento."));
-  }, []);
-
   useEffect(() => {
     if (cambiando || sinAcceso || !empresa) return;
     let vivo = true;
     api.get("/api/v1/app/uso-justo")
       .then((r) => { if (vivo) { setDatos(r.data.data); setError(null); } })
-      .catch(() => { if (vivo) setError("No pudimos cargar tu uso justo. Vuelve a intentar en un momento."); });
+      .catch(() => { if (vivo) setError("No pudimos cargar tus facturas gratis. Vuelve a intentar en un momento."); });
     return () => { vivo = false; };
   }, [cambiando, sinAcceso, empresa]);
 
@@ -94,7 +60,7 @@ export default function UsoJustoPage() {
             empresa o pide a su administrador que te invite.
           </p>
           <Link href="/uso-justo" className="text-xs font-semibold hover:underline text-acento">
-            Ver el uso justo de {empresa?.razon_social}
+            Ver las facturas gratis de {empresa?.razon_social}
           </Link>
         </div>
       </div>
@@ -109,11 +75,13 @@ export default function UsoJustoPage() {
     );
   }
 
+  const e = datos ? etapa(datos) : "normal";
+
   return (
     <div className="max-w-2xl mx-auto px-4 md:px-6 py-4 md:py-6 space-y-4">
       <div>
         <h2 className="text-base font-semibold flex items-center gap-2 text-texto">
-          <Gauge className="text-acento" size={16} /> Tu uso justo
+          <Gauge className="text-acento" size={16} /> Tus facturas gratis
         </h2>
         <p className="text-xs text-sutil">
           {empresa?.razon_social} · RUC {empresa?.ruc}
@@ -128,7 +96,7 @@ export default function UsoJustoPage() {
 
       {datos && datos.plan_pro && (
         <div className="rounded-xl p-5 text-sm" style={{ ...caja, color: "var(--kipu-text)" }}>
-          Con tu plan emites sin límite: el uso justo no aplica a tu empresa.
+          Con tu plan facturas sin límite: el tope del plan gratis no aplica a tu empresa.
         </div>
       )}
 
@@ -137,10 +105,10 @@ export default function UsoJustoPage() {
           <div className="rounded-xl p-5 space-y-4" style={caja}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="text-sm font-semibold text-texto">
-                Nivel {datos.nivel} de {datos.nivel_maximo}
+                {n(datos.limite_mes)} facturas gratis cada mes
               </p>
               <p className="text-xs text-sutil">
-                Hasta {n(datos.limite_mes)} comprobantes al mes y {n(datos.limite_dia)} al día, gratis
+                Se renuevan el {datos.reinicia_texto}
               </p>
             </div>
 
@@ -149,43 +117,53 @@ export default function UsoJustoPage() {
                 <span>Este mes</span>
                 <span className="tabular-nums">{n(datos.usados_mes)} de {n(datos.limite_mes)}</span>
               </div>
-              <Barra usados={datos.usados_mes} limite={datos.limite_mes} extra={datos.colchon} />
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs text-tenue">
-                <span>Hoy</span>
-                <span className="tabular-nums">{n(datos.usados_hoy)} de {n(datos.limite_dia)}</span>
-              </div>
-              <Barra usados={datos.usados_hoy} limite={datos.limite_dia} />
+              <BarraGratis datos={datos} />
             </div>
 
-            {datos.en_colchon && (
+            {e === "normal" && (
+              <p className="text-xs text-tenue">
+                Te {datos.gratis_restantes === 1 ? "queda 1" : `quedan ${n(datos.gratis_restantes)}`} este mes.
+              </p>
+            )}
+            {e === "aviso" && (
               <p className="flex items-start gap-1.5 text-xs rounded-lg px-3 py-2 text-alerta bg-alerta/10">
                 <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-                Llegaste a tu límite de este mes. Te {datos.restantes_mes === 1 ? "queda 1 comprobante" : `quedan ${n(datos.restantes_mes)} comprobantes`} de
-                margen; después tendrás que esperar al próximo mes{ES_APP_NATIVA ? " o solicitar ampliación." : ", solicitar ampliación o pasarte a Kipu Pro."}
+                Te {datos.gratis_restantes === 1 ? "queda 1" : `quedan ${n(datos.gratis_restantes)}`} de
+                tus {n(datos.limite_mes)} facturas gratis de este mes.
               </p>
             )}
-            {!datos.en_colchon && datos.usados_mes >= datos.limite_mes + datos.colchon && (
+            {e === "cortesia" && (
+              <p className="flex items-start gap-1.5 text-xs rounded-lg px-3 py-2 text-alerta bg-alerta/10">
+                <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+                Usaste tus {n(datos.limite_mes)} facturas gratis. Te {datos.restantes_mes === 1 ? "queda 1" : `quedan ${n(datos.restantes_mes)}`} de
+                cortesía; después tendrás que esperar al {datos.reinicia_texto}.
+              </p>
+            )}
+            {e === "agotado" && (
               <p className="flex items-start gap-1.5 text-xs rounded-lg px-3 py-2 text-peligro bg-peligro-suave">
                 <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-                Usaste todo tu uso justo de este mes. Se reinicia el próximo mes.
+                Usaste tus {n(datos.limite_mes)} facturas gratis y las {n(datos.colchon)} de cortesía de este mes.
+                Se renuevan el {datos.reinicia_texto}.
               </p>
             )}
 
-            <p className="text-xs text-sutil">
-              Tu límite sube solo cuando tu empresa lleva un tiempo facturando sin problemas.
-              {datos.nivel < datos.nivel_maximo && " Si lo necesitas antes, pide una ampliación: es gratis."}
-            </p>
-            <SolicitarAmpliacion onResultado={cargar} />
+            <ul className="text-xs text-sutil space-y-1 list-disc pl-4">
+              <li>Cuentan las facturas y notas de débito que emites, desde el panel o desde apps conectadas como Wappti. Las de prueba no cuentan.</li>
+              <li>Las notas de crédito no cuentan: puedes emitirlas siempre.</li>
+              <li>
+                Al llegar a {n(datos.limite_mes)} tienes {n(datos.colchon)} de cortesía, para que no te quedes
+                sin facturar de golpe.
+              </li>
+              <li>Cargar tus compras no tiene límite.</li>
+            </ul>
           </div>
 
           <SoloWeb>
             <div className="rounded-xl p-5 space-y-3 bg-acento/6 border border-acento/20">
               <p className="flex items-start gap-2 text-sm text-texto">
                 <Sparkles size={15} className="mt-0.5 shrink-0 text-acento" />
-                Con Kipu Pro no tienes límite de uso justo: emites sin límite desde el panel y por API,
-                tus facturas salen sin la marca de Kipu, y tienes el 104 con alertas y el resumen de la renta.
+                Con Kipu Pro facturas sin límite desde el panel y por API, tus facturas salen sin la marca
+                de Kipu, y tienes el 104 con alertas y el resumen de la renta.
               </p>
               <Link
                 href="/planes"

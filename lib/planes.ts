@@ -37,8 +37,8 @@ export const SISTEMA_AL_DIA = [
 
 /** Plan gratis (solo con el interruptor EMISION_GRATIS encendido). */
 export const GRATIS_INCLUYE = [
-  "Facturas desde el panel web, con uso justo",
-  "Importa tus compras y mira el IVA a pagar de cada mes",
+  "25 facturas gratis cada mes (se renuevan el día 1)",
+  "Importa tus compras sin límite y mira el IVA a pagar de cada mes",
 ];
 export const GRATIS_NO_INCLUYE = [
   "Formulario 104 casillero por casillero y alertas",

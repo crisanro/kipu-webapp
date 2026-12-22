@@ -294,7 +294,7 @@ export default function Checklist({ health, compact = false, onUpdate }: Props) 
       onCerrar={() => { setShowProdModal(false); setProdError(""); }}
       titulo={<span className="inline-flex items-center gap-2"><Rocket size={18} className="text-exito" /> Confirmar pase a producción</span>}
       descripcion={<>Desde ahora tus comprobantes tendrán validez tributaria ante el SRI.
-        Factura gratis, hasta 300 al mes (ampliable gratis).</>}
+        Tienes 25 facturas gratis cada mes.</>}
       tamano="sm"
       cerrable={!activando}
       pie={<>

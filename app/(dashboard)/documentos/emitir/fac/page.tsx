@@ -333,7 +333,7 @@ export default function NuevaFacturaPage() {
       const factura = { ...payload };
       for (const campo of ["estado_cobro", "forma_pago_cobro", "fecha_pago", "numero_comprobante_pago",
                            "link_pago", "proforma_id"]) delete factura[campo];
-      // Sin plan, el link cuenta en el uso justo: agotado, mismo aviso con ampliación
+      // Sin plan, el link cuenta en las facturas gratis: agotadas, el mismo aviso que al emitir
       const r = await em.enviar<{ data: CobroCreado }>("/api/v1/app/cobros-en-linea/cobros", factura,
                                                        { tipo: "FAC-COBRO", porDefecto: "No se pudo crear el link de cobro." });
       if (r) { borrador.borrar(); setCobroCreado(r.data); }

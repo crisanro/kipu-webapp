@@ -22,6 +22,7 @@ import api from "@/lib/api";
 import { rutas } from "@/lib/rutas";
 import { vibrar } from "@/lib/nativo";
 import AvisoColchon, { type AvisoUsoJusto } from "@/components/uso-justo/AvisoColchon";
+import ContadorGratis from "@/components/uso-justo/ContadorGratis";
 import ErroresSRI from "../../ver/components/detalle/ErroresSRI";
 
 export type TipoEmision = "FAC" | "NCR" | "NDB" | "LIQ" | "RET";
@@ -184,7 +185,11 @@ export default function PantallaResultado({
           </div>
         )}
 
-        {resultado.aviso_uso_justo && <AvisoColchon aviso={resultado.aviso_uso_justo} />}
+        {/* Plan gratis: en la cortesía, el aviso del backend; desde la 20, el contador.
+            Las de prueba y las notas de crédito no cuentan. */}
+        {resultado.aviso_uso_justo
+          ? <AvisoColchon aviso={resultado.aviso_uso_justo} />
+          : !resultado.es_sandbox && tipo !== "NCR" && <ContadorGratis variante="resultado" />}
 
         {children}
 
