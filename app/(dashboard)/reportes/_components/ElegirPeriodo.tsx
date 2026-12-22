@@ -2,10 +2,15 @@
 
 // Pro mensual: elegir el periodo de la declaración del ciclo. Como el plan gratis,
 // ve solo el total de cada periodo y cuántas alertas hay; el desglose y los
-// casilleros del 104, al confirmar. El sugerido viene marcado (noveno dígito del
-// RUC); al confirmar se abre el 104 de ese periodo. El anual y Al Día no llegan
-// aquí: el backend les abre el 104 directo. El aviso de «solo lo emitido en Kipu»
-// se ve antes de elegir: marcado en cada periodo y completo en el que está marcado.
+// casilleros del 104, al confirmar. El anual y Al Día no llegan aquí: el backend
+// les abre el 104 directo. El aviso de «solo lo emitido en Kipu» se ve antes de
+// elegir.
+//
+// Si la respuesta es obvia se elige sola (decisión 2026-12-22): el periodo que
+// abrió, si se puede elegir; o el único que queda libre. Se muestra una tarjeta
+// con ese periodo y un botón para habilitarlo (y "Prefiero otro periodo" si el
+// otro también está libre). La lista con los dos, solo cuando hay que escoger de
+// verdad. Nunca se gasta una declaración sin pulsar el botón: no se deshace.
 // Datos: GET/POST /declaraciones/periodos-habilitados (y .../elegir).
 
 import { useEffect, useState } from "react";
@@ -81,6 +86,7 @@ export default function ElegirPeriodo({
   const [confirmando,      setConfirmando]      = useState(false);
   const [enviando,         setEnviando]         = useState(false);
   const [sinDeclaraciones, setSinDeclaraciones] = useState(false);
+  const [verLista,         setVerLista]         = useState(false);
   const [error,            setError]            = useState("");
 
   useEffect(() => {
@@ -98,17 +104,22 @@ export default function ElegirPeriodo({
   const opcion = estado?.opciones.find((o) => o.periodo === marcado && !o.habilitado) ?? null;
   const fueraDeVentana = !!estado && !estado.opciones.some((o) => o.periodo === periodoVisto);
 
-  const usar = async () => {
-    if (!opcion) return;
+  // Se elige sola: el que abrió (si está libre) o el único libre
+  const libres  = estado?.opciones.filter((o) => !o.habilitado) ?? [];
+  const directa = libres.find((o) => o.periodo === periodoVisto) ?? (libres.length === 1 ? libres[0] : null);
+  const otraLibre = directa ? libres.find((o) => o.periodo !== directa.periodo) ?? null : null;
+
+  const usar = async (elegida: OpcionPeriodo | null = opcion) => {
+    if (!elegida) return;
     setEnviando(true);
     setError("");
     try {
       await api.post("/api/v1/app/declaraciones/periodos-habilitados/elegir",
-                     { periodo: opcion.periodo, confirmar: true });
-      onElegido(opcion.periodo);
+                     { periodo: elegida.periodo, confirmar: true });
+      onElegido(elegida.periodo);
     } catch (e) {
       const status = (e as { response?: { status?: number } })?.response?.status;
-      if (status === 409) { onElegido(opcion.periodo); return; }   // ya estaba habilitado: se abre
+      if (status === 409) { onElegido(elegida.periodo); return; }   // ya estaba habilitado: se abre
       if (status === 402) setSinDeclaraciones(true);
       else setError(detalleError(e, "No se pudo usar la declaración. Intenta de nuevo."));
       setConfirmando(false);
@@ -158,6 +169,87 @@ export default function ElegirPeriodo({
               </Link>
             </>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  // La respuesta es obvia: una tarjeta con ese periodo y el botón para habilitarlo
+  if (directa && !verLista) {
+    const esElVisto = directa.periodo === periodoVisto;
+    return (
+      <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-5">
+        {volver}
+
+        <div className="rounded-2xl p-5 space-y-4 bg-superficie border border-borde">
+          <div className="text-center space-y-1.5">
+            <CalendarCheck size={22} className="mx-auto text-acento" />
+            <h1 className="text-lg font-bold text-texto">
+              Habilita tu declaración de {nombreCorto(directa)}
+            </h1>
+            <p className="text-sm text-sutil">
+              Tu plan incluye una declaración por ciclo. La usamos para {directa.nombre}
+              {directa.en_curso ? " (en curso)" : ""} y verás su formulario 104 completo.
+              Vence el {diaYMes(directa.vencimiento)}.
+            </p>
+            {(estado?.sin_usar ?? 0) > 1 && (
+              <p className="text-sm font-semibold text-acento">
+                Te quedan {estado!.sin_usar} declaraciones
+              </p>
+            )}
+          </div>
+
+          {fueraDeVentana && (
+            <p className="text-xs rounded-lg px-3 py-2 bg-texto/5 text-sutil">
+              {capital(periodoVistoFmt)}{totalVisto ? ` (${textoTotal(totalVisto)})` : ""} ya no se puede
+              elegir: la declaración es para el último periodo cerrado o el que está en curso.
+            </p>
+          )}
+
+          {directa.total && (
+            <p className="text-sm font-medium text-center tabular-nums text-texto">
+              {textoTotal(directa.total)}{directa.en_curso ? " hasta hoy" : ""}
+            </p>
+          )}
+
+          {esElVisto && otrasVisto > 0 && (
+            <div className="rounded-lg px-3 py-2 flex items-start gap-2 bg-alerta/10 border border-alerta/30">
+              <AlertTriangle size={14} className="shrink-0 mt-0.5 text-alerta" />
+              <p className="text-xs text-texto">
+                Encontramos {otrasVisto === 1 ? "1 alerta" : `${otrasVisto} alertas`} en {periodoVistoFmt}:
+                las verás con el formulario 104 completo.
+              </p>
+            </div>
+          )}
+
+          {directa.aviso && <Alertas104 alertas={[directa.aviso]} encabezado={false} />}
+
+          {error && <p className="text-xs text-center text-peligro">{error}</p>}
+
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={enviando}
+              onClick={() => usar(directa)}
+              className="w-full py-2.5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-60 bg-acento"
+            >
+              {enviando && <Loader2 size={14} className="animate-spin" />}
+              Sí, habilitar {nombreCorto(directa)}
+            </button>
+            <p className="text-xs text-center text-sutil">
+              Una vez habilitado no se cambia hasta tu próxima renovación.
+            </p>
+            {otraLibre && (
+              <button
+                type="button"
+                disabled={enviando}
+                onClick={() => { setMarcado(otraLibre.periodo); setVerLista(true); }}
+                className="w-full text-xs text-center hover:underline disabled:opacity-50 text-acento"
+              >
+                Prefiero otro periodo
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -287,7 +379,7 @@ export default function ElegirPeriodo({
               <button
                 type="button"
                 disabled={enviando}
-                onClick={usar}
+                onClick={() => usar()}
                 className="px-4 py-2 rounded-lg text-sm font-semibold text-white flex items-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-60 bg-acento"
               >
                 {enviando && <Loader2 size={14} className="animate-spin" />}
