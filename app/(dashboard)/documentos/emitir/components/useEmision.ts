@@ -19,6 +19,7 @@ import { v4 as uuidv4 } from "uuid";
 import api from "@/lib/api";
 import { anotarEnvio, claveParaEnviar, esPlanRequerido, esUsoJusto, mensajeErrorEmision } from "@/lib/emision";
 import { refrescarEmpresaActual } from "@/lib/empresa";
+import { refrescarFacturasGratis } from "@/components/uso-justo/ContadorGratis";
 
 export interface OpcionesEnvio {
   /** Distingue la clave guardada por endpoint: "FAC", "FAC-COBRO", "NCR", "NDB", "LIQ", "RET". */
@@ -49,6 +50,7 @@ export function useEmision<R = any>() {
         headers: { "X-Idempotency-Key": claveParaEnviar(clave, tipo, payload) },
       });
       anotarEnvio(clave, tipo);
+      refrescarFacturasGratis();   // el contador del plan gratis (si aplica) suma esta
       return res.data as T;
     } catch (err: unknown) {
       // Solo con un rechazo definitivo se usa otra clave; ante timeout, red, 5xx
@@ -57,6 +59,7 @@ export function useEmision<R = any>() {
       const mensaje = mensajeErrorEmision(err, porDefecto);
       setError(mensaje);
       setUsoJusto(esUsoJusto(err) ? mensaje : "");
+      if (esUsoJusto(err)) refrescarFacturasGratis();
       if (esPlanRequerido(err)) {
         setPlanRequerido(mensaje);
         refrescarEmpresaActual();   // el menú y las demás pantallas ven el plan actual

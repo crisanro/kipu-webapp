@@ -13,6 +13,7 @@ import UltimosDocumentos from "./components/UltimosDocumentos";
 import DocumentosRecibidos from "./components/DocumentosRecibidos";
 import AccesosRapidos from "./components/AccesosRapidos";
 import OfertaRenta from "@/components/renta/OfertaRenta";
+import ContadorGratis from "@/components/uso-justo/ContadorGratis";
 import { ES_APP_NATIVA, rutaFueraDelPlan } from "@/lib/plataforma";
 import { alDiaNoAplica } from "@/lib/planes";
 import { usePermiso } from "@/hooks/usePermiso";
@@ -137,7 +138,7 @@ export default function DashboardPage() {
           <Sparkles size={16} className="shrink-0 mt-0.5 text-acento" />
           <div>
             <p className="text-sm font-semibold text-texto">
-              Estás en el plan gratis: no necesitas pagar para facturar
+              Estás en el plan gratis: 25 facturas cada mes sin pagar
             </p>
             <p className="text-xs mt-0.5 text-sutil">
               Emites tus facturas desde el panel sin costo y cargas tus compras. Cuando quieras más:
@@ -152,6 +153,9 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Plan gratis: cuántas facturas le quedan del mes (web y app) */}
+      <ContadorGratis variante="inicio" />
 
       {/* Alerta suscripción inactiva (sin el plan gratis) */}
       {empresa && !empresa.suscripcion_activa && !empresa.emision_gratis && (

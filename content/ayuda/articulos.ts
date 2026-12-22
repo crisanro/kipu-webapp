@@ -189,10 +189,10 @@ const TODOS: ArticuloAyuda[] = [
   },
   {
     slug:      "uso-justo",
-    titulo:    "Qué es el uso justo del plan gratis",
-    resumen:   "Cuántos comprobantes puedes emitir gratis al mes y al día, y cómo pedir que te lo amplíen.",
+    titulo:    "Tus 25 facturas gratis cada mes",
+    resumen:   "Qué cuenta, cuántas te quedan, cuándo se renuevan y qué pasa si llegas a las 25.",
     categoria: "cuenta-y-planes",
-    palabras:  ["límite", "gratis", "cuántas facturas", "ampliación", "nivel", "muy rápido", "por minuto"],
+    palabras:  ["límite", "gratis", "cuántas facturas", "25", "uso justo", "cortesía", "renuevan", "muy rápido", "por minuto"],
   },
   {
     slug:      "como-invitar-usuarios",

@@ -58,7 +58,7 @@ const TITULOS: Record<string, string> = {
   "/auditoria":                   "Auditoría",
   "/configuracion":               "Configuración",
   "/al-dia":                      "Kipu Al Día",
-  "/uso-justo":                   "Uso justo",
+  "/uso-justo":                   "Tus facturas gratis",
   "/nueva-empresa":               "Nueva empresa",
   "/planes":                      "Planes",
   "/renta":                       "Kipu Renta",

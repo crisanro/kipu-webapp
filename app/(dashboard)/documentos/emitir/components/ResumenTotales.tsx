@@ -3,6 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { dosDecimales } from "@/lib/dinero";
 import Link from "next/link";
 import AccionesUsoJusto from "./AccionesUsoJusto";
+import ContadorGratis, { etapa, useFacturasGratis } from "@/components/uso-justo/ContadorGratis";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { Girando } from "@/components/ui/Esqueleto";
 
@@ -27,8 +28,10 @@ interface Props {
   error:             string;
   suscripcionActiva: boolean;
   balanceApi:        number;
-  emisionGratis?:    boolean;  // plan gratis: emite sin plan ni créditos, con uso justo
-  usoJusto?:         boolean;  // el error es por el uso justo: mostrar cómo seguir
+  emisionGratis?:    boolean;  // plan gratis: emite sin plan ni créditos, 25 facturas al mes
+  usoJusto?:         boolean;  // el error es por el plan gratis agotado: mostrar cómo seguir
+  /** Notas de crédito: no cuentan en las 25 del plan gratis. */
+  noCuentaGratis?:   boolean;
   onEmitir:          () => void;
   serie?:            string;   // "002-001": desde dónde sale, a la vista justo antes de emitir
   textoBoton?:       string;   // p. ej. "Crear link de cobro" (la factura se emite cuando paguen)
@@ -39,11 +42,14 @@ interface Props {
 
 export default function ResumenTotales({
   totales, submitting, error, suscripcionActiva, balanceApi, emisionGratis = false, usoJusto = false,
-  onEmitir, serie, textoBoton, aviso, conBarraFija = false,
+  noCuentaGratis = false, onEmitir, serie, textoBoton, aviso, conBarraFija = false,
 }: Props) {
   const gratis      = !suscripcionActiva && emisionGratis;
   const puedeEmitir = suscripcionActiva || balanceApi > 0 || gratis;
   const usaCreditos = !suscripcionActiva && !gratis && balanceApi > 0;
+  // Plan gratis: ámbar desde la factura 20 (las notas de crédito no cuentan)
+  const contador    = useFacturasGratis();
+  const enAlerta    = usaCreditos || (gratis && !noCuentaGratis && !!contador && etapa(contador) !== "normal");
 
   return (
     <div
@@ -111,19 +117,21 @@ export default function ResumenTotales({
         <div
           className="mt-3 px-3 py-2 rounded-lg text-xs"
           style={{
-            background: usaCreditos
+            background: enAlerta
               ? "color-mix(in srgb, var(--kipu-warning) 10%, transparent)"
               : "color-mix(in srgb, var(--kipu-success) 10%, transparent)",
-            border: usaCreditos
+            border: enAlerta
               ? "1px solid color-mix(in srgb, var(--kipu-warning) 20%, transparent)"
               : "1px solid color-mix(in srgb, var(--kipu-success) 20%, transparent)",
-            color: usaCreditos ? "var(--kipu-warning)" : "var(--kipu-success)",
+            color: enAlerta ? "var(--kipu-warning)" : "var(--kipu-success)",
           }}
         >
           {usaCreditos
             ? `Consumirá 1 crédito API · Disponibles: ${balanceApi}`
             : gratis
-              ? "Plan gratis · uso justo de comprobantes al mes"
+              ? (noCuentaGratis
+                  ? "Plan gratis · las notas de crédito no cuentan en tus facturas gratis"
+                  : <ContadorGratis variante="formulario" />)
               : "✅ Incluido en tu suscripción"
           }
         </div>

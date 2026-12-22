@@ -179,6 +179,7 @@ export default function NuevaNcrPage() {
           balanceApi={empresa?.balance_api ?? 0}
           emisionGratis={!!empresa?.emision_gratis}
           usoJusto={em.esUsoJusto}
+          noCuentaGratis
           onEmitir={emitir}
           conBarraFija
         />
