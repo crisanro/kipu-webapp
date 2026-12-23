@@ -10,6 +10,7 @@ import { Zap, CheckCircle2, MessageCircle } from "lucide-react";
 import { enlaceWhatsAppFalla } from "@/lib/soporte";
 import FormularioEmpresa from "@/components/auth/FormularioEmpresa";
 import { cerrarSesion } from "@/lib/notifications";
+import { tomarVolver } from "@/lib/volver";
 
 // ── Pie de soporte — visible en todos los pasos ───────────────────────────────
 function SoporteFooter({ ruc }: { ruc: string }) {
@@ -53,9 +54,11 @@ export default function OnboardingPage() {
 
   const listo = () => {
     setSuccess(true);
+    // A la página que pidió antes de registrarse (p. ej. /al-dia desde el blog), o al inicio
+    const destino = tomarVolver() ?? "/dashboard";
     // Carga completa: así se leen las empresas recién creadas (con router.replace
     // el panel se quedaba cargando porque la sesión ya estaba "cargada sin empresa")
-    setTimeout(() => window.location.replace("/dashboard"), 1500);
+    setTimeout(() => window.location.replace(destino), 1500);
   };
 
   // ── Pantalla de éxito ──────────────────────────────────────────────────────

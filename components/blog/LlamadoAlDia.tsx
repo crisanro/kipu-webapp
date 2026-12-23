@@ -2,8 +2,9 @@
 
 // Final de cada artículo del blog: invitación a Kipu Al Día.
 //   - Sin sesión (casi todos los que llegan de Google): crear cuenta, o iniciar
-//     sesión y llegar directo a /al-dia. Es la versión que va en el HTML, la que
-//     leen los buscadores.
+//     sesión, y llegar directo a /al-dia (quien se registra llega ahí al terminar
+//     de crear su empresa: app/onboarding). Es la versión que va en el HTML, la
+//     que leen los buscadores.
 //   - Con sesión y sin Al Día: a /al-dia a contratarlo.
 //   - Con Al Día: "esto ya lo hacemos por ti".
 // El precio no se escribe aquí: lo da el backend en /al-dia (así no queda viejo).
@@ -65,7 +66,8 @@ export default function LlamadoAlDia() {
               </Link>
             ) : (
               <>
-                <Link href="/register" className={`${BOTON} text-white bg-[var(--kipu-accent)] hover:bg-[var(--kipu-accent-h)]`}>
+                <Link href="/register" onClick={() => guardarVolver("/al-dia")}
+                      className={`${BOTON} text-white bg-[var(--kipu-accent)] hover:bg-[var(--kipu-accent-h)]`}>
                   Crear mi cuenta gratis
                 </Link>
                 <Link href="/login" onClick={() => guardarVolver("/al-dia")}
