@@ -385,7 +385,7 @@ export default function PlanesPage() {
               <p className="text-lg font-bold text-texto">{balance} créditos</p>
               <p className="text-xs mt-0.5 text-sutil">
                 {balance === 0
-                  ? "Sin créditos — compra un paquete"
+                  ? (esFree ? "La API es de Kipu Pro" : "Para cuando te pasas de tus 300 por API")
                   : esFree
                     ? `${balance} comprobante${balance !== 1 ? "s" : ""} disponible${balance !== 1 ? "s" : ""}`
                     : "Complementan tu plan Pro"
@@ -715,10 +715,10 @@ export default function PlanesPage() {
                   <div className="flex items-start gap-3">
                     <Star size={15} className="shrink-0 mt-0.5 text-acento" />
                     <div>
-                      <p className="text-sm font-medium mb-0.5 text-acento">¿Emites frecuentemente?</p>
+                      <p className="text-sm font-medium mb-0.5 text-acento">La API es de Kipu Pro</p>
                       <p className="text-xs text-sutil">
-                        Con Plan Pro ({textoPrecio}) emites sin límite, sin comprar créditos, y además
-                        registras tus compras, preparas tus declaraciones y llevas tus cuentas.
+                        Con Kipu Pro ({textoPrecio}) tienes 300 comprobantes al mes por API incluidos, para
+                        WooCommerce o tu sistema. Los créditos son para cuando te pasas de ese cupo.
                       </p>
                     </div>
                   </div>
@@ -765,7 +765,11 @@ export default function PlanesPage() {
                 </p>
 
                 {planes.length === 0 ? (
-                  <p className="text-sm text-center py-4 text-sutil">No hay planes disponibles.</p>
+                  <p className="text-sm text-center py-4 text-sutil">
+                    {esFree
+                      ? "Los créditos son para empresas con Kipu Pro, cuando se pasan de sus 300 comprobantes al mes por API."
+                      : "No hay planes disponibles."}
+                  </p>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {planes.map((p) => {
