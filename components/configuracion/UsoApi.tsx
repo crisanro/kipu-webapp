@@ -34,20 +34,23 @@ export default function UsoApi() {
   const fechaReinicio = `${reinicia.getDate()} de ${MESES[reinicia.getMonth()]}`;
   const creditos = `${numeroEC(uso.creditos)} crédito${uso.creditos === 1 ? "" : "s"}`;
 
-  // Sin plan Pro: cada comprobante por API usa 1 crédito
+  // Sin plan Pro: la API es de Kipu Pro (los créditos que ya tenía los sigue usando)
   if (!uso.plan_pro) {
     return (
       <div className="rounded-xl p-4 space-y-1 bg-superficie border border-borde">
         <div className="flex items-center gap-2">
           <Gauge className="text-sutil" size={15} />
-          <h2 className="text-sm font-semibold text-texto">Uso de la API</h2>
+          <h2 className="text-sm font-semibold text-texto">La API es de Kipu Pro</h2>
         </div>
         <p className="text-sm text-tenue">
-          Cada comprobante por API usa 1 crédito. Te quedan <strong className="text-texto">{creditos}</strong>.
+          Con Kipu Pro tienes <strong className="text-texto">{numeroEC(uso.cupo_plan_pro)} comprobantes al mes</strong>{" "}
+          por API incluidos, para WooCommerce o tu propio sistema.
         </p>
         <p className="text-xs text-sutil">
-          Con el Plan Pro tienes {numeroEC(uso.cupo_plan_pro)} comprobantes por API incluidos cada mes.{" "}
-          <Link href="/planes" className="underline text-acento">Ver planes</Link>
+          {uso.creditos > 0
+            ? `Mientras tanto usas los ${creditos} que ya tienes: cada comprobante por API usa 1. `
+            : "Puedes crear tu key y probar con la de pruebas; para emitir de verdad por API necesitas Kipu Pro. "}
+          <Link href="/planes" className="underline text-acento">Ver Kipu Pro</Link>
         </p>
       </div>
     );

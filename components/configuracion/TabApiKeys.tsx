@@ -422,7 +422,7 @@ export default function TabApiKeys() {
           <div className="space-y-1">
             <p className="font-medium text-exito">kp_live_ (Producción)</p>
             <p>· SRI real</p>
-            <p>· Consume créditos</p>
+            <p>· Con Kipu Pro: 300 al mes incluidos</p>
             <p>· Email al cliente</p>
             <p>· Se muestra una sola vez</p>
           </div>
