@@ -17,11 +17,23 @@ export const INCLUYE_PRO = [
   "Hasta 5 usuarios · soporte por WhatsApp",
 ];
 
+/**
+ * Límites de Kipu Al Día (decididos el 2026-12-22; deben estar en sus términos).
+ * Compras electrónicas: tope suave (si pasa dos meses seguidos, se le avisa con 30
+ * días y el plan sube AL_DIA_COMPRAS_EXTRA al mes por cada 100 más). Comprobantes en
+ * papel: los registra el equipo; desde el 11 del mes, AL_DIA_FISICO_EXTRA cada uno
+ * (para que pidan factura electrónica, no para ganar). Los dos se cobran a mano.
+ */
+export const AL_DIA_COMPRAS_MES   = 100;
+export const AL_DIA_FISICOS_MES   = 10;
+export const AL_DIA_FISICO_EXTRA  = 1;    // dólares, IVA incluido
+export const AL_DIA_COMPRAS_EXTRA = 10;   // dólares al mes por cada 100 compras más
+
 /** Kipu Al Día: lo que hace el equipo de Kipu. */
 export const INCLUYE_AL_DIA = [
   "Declaramos tu IVA, mensual o semestral",
   "Declaramos tu renta anual",
-  "Revisamos tus compras cada mes",
+  `Revisamos tus compras cada mes: hasta ${AL_DIA_COMPRAS_MES} electrónicas y ${AL_DIA_FISICOS_MES} en papel`,
   "Te avisamos por WhatsApp cuánto pagar y hasta cuándo",
   "Respondemos al SRI por las declaraciones que presentamos",
 ];

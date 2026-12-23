@@ -17,6 +17,7 @@ import { diaVencimiento } from "@/content/datos-tributarios";
 import { EtiquetaEjemplo } from "@/components/EjemploPro";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { dolares } from "@/lib/dinero";
+import { AL_DIA_COMPRAS_EXTRA, AL_DIA_COMPRAS_MES, AL_DIA_FISICOS_MES, AL_DIA_FISICO_EXTRA } from "@/lib/planes";
 
 const caja  = { background: "var(--kipu-surface)", border: "1px solid var(--kipu-border)" };
 const fechaCorta = (d: Date) => d.toLocaleDateString("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -220,6 +221,18 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
           Quiero que declaren por mí
         </button>
       </div>
+      {/* Los límites a la vista, junto al precio (lib/planes.ts) */}
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-texto">
+        {[
+          `IVA y renta presentados por ${ES_APP_NATIVA ? "tu contador" : "nosotros"}`,
+          `Hasta ${AL_DIA_COMPRAS_MES} compras electrónicas al mes`,
+          `${AL_DIA_FISICOS_MES} comprobantes en papel al mes`,
+        ].map((t) => (
+          <li key={t} className="flex items-center gap-1.5">
+            <CheckCircle2 size={14} className="shrink-0 text-exito" /> {t}
+          </li>
+        ))}
+      </ul>
       <p className="text-xs text-sutil">
         {/* En la app: el servicio del contador (Apple/Google: servicio profesional,
             no contenido digital), sin nombrar Kipu Pro */}
@@ -349,7 +362,7 @@ export function ComoFunciona() {
 const INCLUYE = [
   "Declaración de IVA mensual o semestral, dentro del plazo del SRI",
   "Declaración anual de renta, con gastos personales (si estuviste 6 meses o más en el año)",
-  "Revisión de tus compras cada mes",
+  `Revisión de tus compras cada mes: hasta ${AL_DIA_COMPRAS_MES} electrónicas (las tomamos del SRI) y ${AL_DIA_FISICOS_MES} en papel`,
   "Revisión de tu RUC: si el SRI te cambia de régimen, te avisamos y ajustamos",
   "Aviso por WhatsApp de cuánto pagar y hasta cuándo",
   "Respuesta a notificaciones del SRI de los periodos que presentamos",
@@ -362,8 +375,9 @@ const SISTEMA = [
   "Hasta 5 usuarios",
 ];
 // Servicios aparte que se cotizan caso por caso (no son cobros automáticos ni
-// Prices de Stripe): sus rangos viven solo aquí.
+// Prices de Stripe): sus rangos viven solo aquí. El de papel sale de lib/planes.ts.
 const EXTRAS_COTIZADOS: [string, string][] = [
+  [`Comprobantes de compra en papel, después de los ${AL_DIA_FISICOS_MES} del mes`, `$${AL_DIA_FISICO_EXTRA} cada uno`],
   ["Declaraciones de meses anteriores a contratar", "$10 por periodo"],
   ["Sustitutivas de declaraciones que no hicimos nosotros", "$15 cada una"],
   ["Devolución de IVA o de renta", "$40 a $60"],
@@ -479,6 +493,8 @@ export function GarantiaAlDia() {
 const PREGUNTAS: [string, string][] = [
   ["Si contrato hoy, ¿cuál es la primera declaración que hacen?",
    "La del mes en que contratas, que se presenta el mes siguiente (si declaras semestral, la del semestre en curso). Las de meses anteriores no están incluidas: las presentas tú o, si nos avisas con tiempo, las hacemos como extra ($10 por periodo)."],
+  ["¿Cuántas compras incluye?",
+   `Hasta ${AL_DIA_COMPRAS_MES} compras electrónicas al mes, que tomamos de los comprobantes que el SRI tiene a tu nombre, y ${AL_DIA_FISICOS_MES} comprobantes de compra en papel, que registramos nosotros. Cada comprobante en papel adicional cuesta $${AL_DIA_FISICO_EXTRA}: mejor pide factura electrónica. Si pasas de ${AL_DIA_COMPRAS_MES} compras electrónicas dos meses seguidos, te escribimos y, con 30 días de aviso, el plan sube $${AL_DIA_COMPRAS_EXTRA} al mes por cada ${AL_DIA_COMPRAS_MES} compras más. Si no estás de acuerdo, cancelas sin costo.`],
   ["¿Y si no estoy de acuerdo con el resumen?",
    "Respóndenos el WhatsApp dentro de las 48 horas y lo corregimos antes de presentar. Si no nos dices nada, lo presentamos con esa información."],
   ["¿El IVA se los pago a ustedes?",
