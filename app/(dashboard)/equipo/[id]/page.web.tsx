@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Copy, FileText, KeyRound, Loader2, MessageCircle, Send, Upload } from "lucide-react";
 import api from "@/lib/api";
-import { caja, campo, Etiqueta, fecha, nombreMes, Vence, type CompraMes, type Limites, type Yo } from "../_comun";
+import { caja, campo, Etiqueta, fecha, nombreMes, ResumenHasta, Vence, type CompraMes, type Limites, type Yo } from "../_comun";
 import { detalleError } from "@/lib/errores";
 import { enlaceWhatsAppA } from "@/lib/soporte";
 import { useCopiar } from "@/lib/useCopiar";
@@ -14,6 +14,7 @@ import { useModoSeguro } from "@/components/admin/ModoSeguro";
 
 interface Gestion {
   id: number; tipo: string; nombre: string; estado: string; vencimiento: string; dias: number;
+  resumen_hasta: string | null; dias_resumen: number | null;   // solo mientras falta mandar el resumen
   valor_a_pagar: number | null; resumen: string | null; resumen_enviado_at: string | null;
   numero_formulario: string | null; tiene_comprobante: boolean; presentado_at: string | null; contador: string | null;
 }
@@ -86,6 +87,7 @@ function FilaGestion({ g, emisorId, horas, alCambiar }: {
         <Etiqueta estado={g.estado} />
         <Vence dias={g.dias} estado={g.estado} />
         <span className="text-xs text-sutil">vence {fecha(g.vencimiento)}</span>
+        <ResumenHasta hasta={g.resumen_hasta} dias={g.dias_resumen} />
       </div>
 
       {g.resumen_enviado_at && g.estado !== "PRESENTADO" && (

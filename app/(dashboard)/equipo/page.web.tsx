@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarCheck, KeyRound, Loader2, Users } from "lucide-react";
 import api from "@/lib/api";
-import { caja, ComprasCorto, Etiqueta, Vence, type CompraMes, type Limites, type Yo } from "./_comun";
+import { caja, ComprasCorto, Etiqueta, ResumenHasta, Vence, type CompraMes, type Limites, type Yo } from "./_comun";
 import { detalleError } from "@/lib/errores";
 import { diaVencimiento, VENCIMIENTOS } from "@/content/datos-tributarios";
 
-interface Pendiente { id: number; tipo: string; nombre: string; estado: string; vencimiento: string; dias: number }
+interface Pendiente {
+  id: number; tipo: string; nombre: string; estado: string; vencimiento: string; dias: number;
+  resumen_hasta: string | null; dias_resumen: number | null;   // solo mientras falta mandar el resumen
+}
 interface Cliente {
   emisor_id: number; ruc: string; razon_social: string; periodo_iva: string;
   contador: { id: string; nombre: string } | null;
@@ -176,6 +179,7 @@ export default function EquipoAlDiaPage() {
                       <span>{p.nombre}</span>
                       <Etiqueta estado={p.estado} />
                       <Vence dias={p.dias} estado={p.estado} />
+                      <ResumenHasta hasta={p.resumen_hasta} dias={p.dias_resumen} />
                     </div>
                   ))}
               </div>
