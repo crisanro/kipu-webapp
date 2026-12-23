@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Copy, FileText, KeyRound, Loader2, MessageCircle, Send, Upload } from "lucide-react";
 import api from "@/lib/api";
-import { caja, campo, Etiqueta, fecha, Vence, type Yo } from "../_comun";
+import { caja, campo, Etiqueta, fecha, nombreMes, Vence, type CompraMes, type Limites, type Yo } from "../_comun";
 import { detalleError } from "@/lib/errores";
 import { enlaceWhatsAppA } from "@/lib/soporte";
 import { useCopiar } from "@/lib/useCopiar";
@@ -27,6 +27,8 @@ interface Detalle {
   asignaciones: { contador: string; desde: string; hasta: string | null; motivo: string | null; asignado_por: string | null }[];
   gestiones: Gestion[];
   accesos_clave: { accion: string; motivo: string; email: string | null; fecha: string }[];
+  compras: CompraMes[] | null;          // últimos 6 meses (null: solo Kipu Renta)
+  limites: Limites;
 }
 interface Contador { id: string; nombre: string; activo: boolean }
 
@@ -252,6 +254,47 @@ function VerClave({ emisorId, alVer, conModoSeguro }: {
   );
 }
 
+// ── Compras por mes frente a lo que cubre el precio ──────────────────────────
+function ComprasPorMes({ compras, limites }: { compras: CompraMes[]; limites: Limites }) {
+  return (
+    <div className="rounded-xl p-5 space-y-2" style={caja}>
+      <p className="font-semibold text-sm text-texto">Compras por mes</p>
+      <p className="text-xs text-sutil">
+        El precio incluye {limites.compras} electrónicas y {limites.papel} en papel al mes, por fecha de emisión
+        (las retenciones no cuentan). En papel, desde la {limites.papel + 1} cada una cuesta $
+        {limites.precio_papel.toFixed(2)}: avísale el valor antes de incluirlas. Si las electrónicas pasan dos
+        meses seguidos, se le propone +${limites.ajuste} al mes por cada {limites.compras} más, con 30 días de aviso.
+      </p>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-sutil">
+            <th className="py-1 font-medium">Mes</th>
+            <th className="py-1 font-medium">Electrónicas</th>
+            <th className="py-1 font-medium">En papel</th>
+            <th className="py-1 font-medium">Aparte</th>
+          </tr>
+        </thead>
+        <tbody>
+          {compras.map(m => (
+            <tr key={m.periodo} className="border-t border-borde">
+              <td className="py-1.5 capitalize text-texto">{nombreMes(m.periodo, true)} {m.periodo.slice(0, 4)}</td>
+              <td className={m.pasa_compras ? "font-semibold text-alerta" : "text-tenue"}>{m.electronicas}/{limites.compras}</td>
+              <td className={m.papel_extra > 0 ? "font-semibold text-alerta" : "text-tenue"}>{m.papel}/{limites.papel}</td>
+              <td className="py-1.5 text-xs text-tenue">
+                {m.papel_extra > 0 && <div>{m.papel_extra} en papel: ${m.cobro_papel.toFixed(2)}</div>}
+                {m.segundo_mes
+                  ? <div className="font-semibold text-alerta">2.º mes seguido: proponer +${m.ajuste_mes} al mes</div>
+                  : m.pasa_compras && <div>Primer mes sobre {limites.compras}: todavía no toca ajuste</div>}
+                {m.papel_extra === 0 && !m.pasa_compras && "—"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // ── Asignar contador (superadmin) ─────────────────────────────────────────────
 function Asignar({ emisorId, alCambiar }: { emisorId: number; alCambiar: () => void }) {
   const [contadores, setContadores] = useState<Contador[]>([]);
@@ -393,6 +436,9 @@ export default function ClienteAlDiaPage() {
               <FilaGestion key={g.id} g={g} emisorId={emisorId} horas={d.horas_revision} alCambiar={recargar} />
             ))}
       </div>
+
+      {/* Compras del mes (solo Al Día) */}
+      {d.compras && <ComprasPorMes compras={d.compras} limites={d.limites} />}
 
       {/* Contador */}
       <div className="rounded-xl p-5 space-y-3" style={caja}>

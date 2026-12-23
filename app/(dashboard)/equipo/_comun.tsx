@@ -32,5 +32,37 @@ export function Vence({ dias, estado }: { dias: number; estado: string }) {
   return <span className="text-xs whitespace-nowrap" style={{ color }}>{texto}</span>;
 }
 
+// Compras de un mes de un cliente de Al Día y lo que cubre el precio (del backend:
+// config.py, sección Plan Al Día; términos v4, sección 6)
+export interface CompraMes {
+  periodo: string; electronicas: number; papel: number;
+  papel_extra: number; cobro_papel: number;          // en papel después de los incluidos, y su valor
+  pasa_compras: boolean; segundo_mes: boolean;       // electrónicas sobre el tope (y el mes anterior también)
+  ajuste_mes: number;                                // lo que subiría al mes si toca el ajuste
+}
+export interface Limites { compras: number; papel: number; precio_papel: number; ajuste: number }
+
+export function nombreMes(periodo: string, largo = false): string {
+  const [anio, mes] = periodo.split("-").map(Number);
+  return new Date(anio, mes - 1, 15).toLocaleDateString("es-EC", { month: largo ? "long" : "short" });
+}
+
+// "nov: 134/100 compras · 12/10 en papel ($2.00 aparte)"
+export function ComprasCorto({ m, limites }: { m: CompraMes; limites: Limites }) {
+  return (
+    <span className="whitespace-nowrap">
+      <span className="capitalize">{nombreMes(m.periodo)}</span>:{" "}
+      <span className={m.pasa_compras ? "font-semibold text-alerta" : undefined}>
+        {m.electronicas}/{limites.compras} compras
+      </span>
+      {" · "}
+      <span className={m.papel_extra > 0 ? "font-semibold text-alerta" : undefined}>
+        {m.papel}/{limites.papel} en papel
+      </span>
+      {m.papel_extra > 0 && ` ($${m.cobro_papel.toFixed(2)} aparte)`}
+    </span>
+  );
+}
+
 export const caja = { background: "var(--kipu-surface)", border: "1px solid var(--kipu-border)" };
 export const campo = { background: "var(--kipu-bg)", border: "1px solid var(--kipu-border)", color: "var(--kipu-text)" };
