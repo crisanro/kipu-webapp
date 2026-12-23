@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarCheck, KeyRound, Loader2, Users } from "lucide-react";
 import api from "@/lib/api";
-import { caja, Etiqueta, Vence, type Yo } from "./_comun";
+import { caja, ComprasCorto, Etiqueta, Vence, type CompraMes, type Limites, type Yo } from "./_comun";
 import { detalleError } from "@/lib/errores";
 
 interface Pendiente { id: number; tipo: string; nombre: string; estado: string; vencimiento: string; dias: number }
@@ -13,6 +13,7 @@ interface Cliente {
   emisor_id: number; ruc: string; razon_social: string; periodo_iva: string;
   contador: { id: string; nombre: string } | null;
   pago_al_dia: boolean; cancela: boolean; clave_guardada: boolean;
+  compras: CompraMes[] | null;        // mes actual y anterior (null: solo Kipu Renta)
   pendientes: Pendiente[];
 }
 
@@ -20,6 +21,7 @@ export default function EquipoAlDiaPage() {
   const router = useRouter();
   const [yo,        setYo]        = useState<Yo | null>(null);
   const [clientes,  setClientes]  = useState<Cliente[]>([]);
+  const [limites,   setLimites]   = useState<Limites | null>(null);
   const [cargando,  setCargando]  = useState(true);
   const [error,     setError]     = useState("");
   const [soloMios,  setSoloMios]  = useState(true);
@@ -31,6 +33,7 @@ export default function EquipoAlDiaPage() {
         if (!vivo) return;
         setYo(y.data.data);
         setClientes(c.data.data);
+        setLimites(c.data.limites ?? null);
       })
       .catch((err: unknown) => {
         if (!vivo) return;
@@ -125,6 +128,15 @@ export default function EquipoAlDiaPage() {
                   </div>
                 ))}
             </div>
+            {/* Compras del mes anterior y del actual frente a lo que cubre el precio */}
+            {c.compras && limites && (
+              <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-sutil">
+                {[...c.compras].reverse().map(m => <ComprasCorto key={m.periodo} m={m} limites={limites} />)}
+                {c.compras.some(m => m.segundo_mes) && (
+                  <span className="font-semibold text-alerta">2.º mes sobre {limites.compras}: toca proponer el ajuste</span>
+                )}
+              </p>
+            )}
           </Link>
         ))}
       </div>
