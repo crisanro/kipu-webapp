@@ -55,7 +55,7 @@ interface EstadoAlDia {
   motivo_no_elegible: string | null;
 }
 
-// GET /suscripcion/garantia: si puede pedir la devolución del 100% (primera compra)
+// GET /suscripcion/garantia: si puede pedir la devolución del 100% (primera compra en Kipu)
 interface Garantia {
   puede:          boolean;
   motivo_no:      string | null;
@@ -1028,10 +1028,13 @@ function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin,
           Te devolvemos los días de Kipu Pro que no uses.
         </p>
       )}
-      {/* Términos de Al Día v3, sección 9: solo la primera contratación */}
-      <SelloGarantia titulo="Garantía de devolución">
-        Mientras no te enviemos el primer resumen de tu declaración, te devolvemos el 100%. Sin preguntas.
-      </SelloGarantia>
+      {/* Términos de Al Día, sección 9: solo la primera compra en Kipu. Quien ya
+          tiene Kipu Pro no la tiene al pasar a Al Día (una sola garantía por RUC) */}
+      {!tienePro && (
+        <SelloGarantia titulo="Garantía de devolución">
+          Mientras no te enviemos el primer resumen de tu declaración, te devolvemos el 100%. Sin preguntas.
+        </SelloGarantia>
+      )}
       <Link
         href="/al-dia"
         className="mt-3 text-center text-sm font-medium flex items-center justify-center gap-1 hover:underline underline-offset-2 text-acento"
@@ -1089,7 +1092,8 @@ function TarjetaGratis({ actual }: { actual: boolean }) {
 
 // ── Garantía de devolución ───────────────────────────────────────────────────
 // Política de kipu.ec/terminos (sección 7) y términos de Al Día (sección 9):
-// 100% sin preguntas, solo la primera compra de cada plan, una vez por RUC.
+// 100% sin preguntas, solo la primera compra en Kipu (de cualquier plan): una
+// sola garantía por RUC. Quien ya pagó Pro no la tiene al pasar a Al Día.
 // Pro: 7 días (mensual) o 15 (anual) desde el pago. Al Día: mientras no le
 // enviemos el primer resumen de una declaración. Se pide con el botón de la
 // suscripción activa (devolucion_service.garantia en el backend).
@@ -1146,7 +1150,7 @@ function GarantiaDevolucion({ verPro, verAlDia }: { verPro: boolean; verAlDia: b
       </div>
 
       <p className="mt-4 text-xs text-sutil">
-        Aplica a la primera compra de cada plan, una vez por RUC.{" "}
+        Aplica a tu primera compra en Kipu, una sola vez por RUC.{" "}
         <a href={URL_TERMINOS} target="_blank" rel="noopener noreferrer"
            className="underline underline-offset-2 text-acento">
           Ver términos

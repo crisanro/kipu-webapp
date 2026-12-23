@@ -468,8 +468,8 @@ export function GarantiaAlDia() {
         explicaciones.
       </p>
       <p className="mx-auto mt-3 max-w-xl text-xs text-sutil">
-        Aplica a tu primera contratación, una vez por RUC; el detalle está en la sección 9 de los
-        términos.
+        Aplica a tu primera compra en Kipu (si ya pagaste Kipu Pro, no aplica), una sola vez por RUC; el
+        detalle está en la sección 9 de los términos.
       </p>
     </section>
   );
@@ -488,7 +488,7 @@ const PREGUNTAS: [string, string][] = [
   ["¿Puedo cancelar cuando quiera?",
    "Sí, desde Kipu o escribiéndonos. No hay permanencia ni penalidad; el servicio sigue hasta el final del mes que ya pagaste."],
   ["¿Y si me arrepiento?",
-   "Mientras no te enviemos el primer resumen de tu declaración, te devolvemos el 100% a la misma tarjeta, sin preguntas. La pides en app.kipu.ec, en Planes. Aplica a tu primera contratación."],
+   "Mientras no te enviemos el primer resumen de tu declaración, te devolvemos el 100% a la misma tarjeta, sin preguntas. La pides en app.kipu.ec, en Planes. Aplica a tu primera compra en Kipu: si ya pagaste Kipu Pro, no aplica."],
   ["¿Y si un mes no se pudo cobrar?",
    "Te avisamos por WhatsApp y correo. Si al día 5 sigue sin pagarse, ese mes no presentamos y te lo decimos para que lo hagas tú o pagues y lo presentemos."],
   ["¿Para quién es?",
