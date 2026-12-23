@@ -32,6 +32,16 @@ export function Vence({ dias, estado }: { dias: number; estado: string }) {
   return <span className="text-xs whitespace-nowrap" style={{ color }}>{texto}</span>;
 }
 
+// Hasta cuándo mandar el resumen (backend: al_dia_equipo.resumen_hasta): las horas
+// que tiene el cliente para revisarlo y un día para presentar antes del vencimiento
+export function ResumenHasta({ hasta, dias }: { hasta: string | null; dias: number | null }) {
+  if (!hasta || dias === null) return null;
+  const dia = new Date(`${hasta}T12:00:00`).toLocaleDateString("es-EC", { day: "numeric", month: "short" });
+  const color = dias < 0 ? "var(--kipu-danger)" : dias <= 1 ? "var(--kipu-warning)" : "var(--kipu-subtle)";
+  const texto = dias < 0 ? `resumen atrasado: era hasta el ${dia}` : dias === 0 ? "manda el resumen hoy" : `resumen hasta el ${dia}`;
+  return <span className="text-xs whitespace-nowrap" style={{ color }}>{texto}</span>;
+}
+
 // Compras de un mes de un cliente de Al Día y lo que cubre el precio (del backend:
 // config.py, sección Plan Al Día; términos v4, sección 6)
 export interface CompraMes {
