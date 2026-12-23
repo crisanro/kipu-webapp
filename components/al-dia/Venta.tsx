@@ -463,13 +463,13 @@ export function GarantiaAlDia() {
         Te devolvemos el 100%. Sin preguntas.
       </h2>
       <p className="mx-auto mt-2 max-w-xl text-sm md:text-base text-tenue">
-        Si todavía no empezamos a trabajar en tu cuenta y no te convence, nos escribes y te devolvemos
-        todo tu dinero a la misma tarjeta. Sin trámites ni explicaciones.
+        Si no te convence, mientras no te enviemos el primer resumen de tu declaración, la pides en
+        app.kipu.ec, en Planes, y te devolvemos todo tu dinero a la misma tarjeta. Sin trámites ni
+        explicaciones.
       </p>
       <p className="mx-auto mt-3 max-w-xl text-xs text-sutil">
-        Empezamos cuando entramos al SRI con tu clave, descargamos o revisamos tus comprobantes, o
-        presentamos algo por ti. Aplica a tu primera contratación; el detalle está en la sección 9 de
-        los términos.
+        Aplica a tu primera contratación, una vez por RUC; el detalle está en la sección 9 de los
+        términos.
       </p>
     </section>
   );
@@ -488,7 +488,7 @@ const PREGUNTAS: [string, string][] = [
   ["¿Puedo cancelar cuando quiera?",
    "Sí, desde Kipu o escribiéndonos. No hay permanencia ni penalidad; el servicio sigue hasta el final del mes que ya pagaste."],
   ["¿Y si me arrepiento?",
-   "Si todavía no empezamos a trabajar en tu cuenta, te devolvemos el 100% a la misma tarjeta, sin preguntas. Aplica a tu primera contratación."],
+   "Mientras no te enviemos el primer resumen de tu declaración, te devolvemos el 100% a la misma tarjeta, sin preguntas. La pides en app.kipu.ec, en Planes. Aplica a tu primera contratación."],
   ["¿Y si un mes no se pudo cobrar?",
    "Te avisamos por WhatsApp y correo. Si al día 5 sigue sin pagarse, ese mes no presentamos y te lo decimos para que lo hagas tú o pagues y lo presentemos."],
   ["¿Para quién es?",
