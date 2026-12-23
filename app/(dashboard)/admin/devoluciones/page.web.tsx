@@ -1,6 +1,7 @@
 "use client";
 
-// Devoluciones por cambio de Kipu Pro a Kipu Al Día (solo superadmin). Las que
+// Devoluciones de planes (solo superadmin): por cambio de Kipu Pro a Kipu Al Día
+// (lo no usado del Pro) y por garantía (el 100% de la primera compra). Las que
 // quedaron pendientes (pago por transferencia, o Stripe no pudo devolver a la
 // tarjeta) se transfieren a mano y se marcan aquí con la referencia.
 
@@ -20,6 +21,8 @@ interface Devolucion {
   pagado:                   number;
   monto:                    number;
   dias_no_usados:           number | null;
+  motivo:                   "CAMBIO_AL_DIA" | "GARANTIA";
+  plan:                     string;
   metodo:                   "TARJETA" | "TRANSFERENCIA";
   estado:                   string;
   error:                    string | null;
@@ -114,7 +117,7 @@ export default function AdminDevolucionesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2 text-texto">
-            <Undo2 className="text-acento" size={16} /> Devoluciones por cambio de Pro a Al Día
+            <Undo2 className="text-acento" size={16} /> Devoluciones de planes
           </h2>
           <p className="text-xs text-sutil">
             Las de tarjeta las hace Stripe solo. Aquí quedan las que hay que transferir a mano.
@@ -196,7 +199,9 @@ export default function AdminDevolucionesPage() {
                 </div>
 
                 <p className="text-xs text-tenue">
-                  Pagó {dolares(d.pagado)} por Kipu Pro{d.dias_no_usados !== null && ` · le quedaban ${d.dias_no_usados} días`}
+                  {d.motivo === "GARANTIA" ? "Garantía · " : "Cambio a Al Día · "}
+                  Pagó {dolares(d.pagado)} por {d.plan === "AL_DIA" ? "Kipu Al Día" : "Kipu Pro"}
+                  {d.dias_no_usados !== null && ` · le quedaban ${d.dias_no_usados} días`}
                   {" · "}{d.metodo === "TARJETA" ? "pagó con tarjeta" : "pagó por transferencia"}
                   {d.referencia_transferencia && ` · referencia ${d.referencia_transferencia}`}
                 </p>

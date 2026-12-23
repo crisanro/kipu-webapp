@@ -55,6 +55,16 @@ interface EstadoAlDia {
   motivo_no_elegible: string | null;
 }
 
+// GET /suscripcion/garantia: si puede pedir la devolución del 100% (primera compra)
+interface Garantia {
+  puede:          boolean;
+  motivo_no:      string | null;
+  nombre_plan?:   string;
+  dias_restantes?: number | null;   // Pro: días que le quedan; Al Día: null (va por el resumen)
+  monto?:         number | null;
+  metodo?:        "TARJETA" | "TRANSFERENCIA";
+}
+
 const ESTADO_COLOR: Record<string, { color: string; bg: string; border: string }> = {
   ACTIVO:    { color: "var(--kipu-success)", bg: "color-mix(in srgb, var(--kipu-success) 10%, transparent)", border: "color-mix(in srgb, var(--kipu-success) 20%, transparent)" },
   TRIAL:     { color: "var(--kipu-info)",            bg: "color-mix(in srgb, var(--kipu-info) 10%, transparent)",            border: "color-mix(in srgb, var(--kipu-info) 20%, transparent)" },
@@ -176,6 +186,39 @@ export default function PlanesPage() {
     } catch (err) {
       avisos.error(detalleError(err, "No se pudo cancelar la suscripción."));
     } finally { setCancelando(false); }
+  };
+
+  // Garantía: solo el administrador, con un plan activo (el backend decide si aplica)
+  const [garantia,    setGarantia]    = useState<Garantia | null>(null);
+  const [devolviendo, setDevolviendo] = useState(false);
+  const planActivo = sub?.activa ? sub.plan : null;
+  const adminEmpresa = empresa?.rol === "admin";
+  useEffect(() => {
+    if (!planActivo || !adminEmpresa) return;   // el recuadro solo se ve con un plan activo
+    api.get("/api/v1/app/suscripcion/garantia")
+      .then((r) => setGarantia(r.data.data ?? null))
+      .catch(() => setGarantia(null));
+  }, [planActivo, adminEmpresa]);
+
+  const pedirDevolucion = async () => {
+    if (!garantia?.puede) return;
+    const monto = garantia.monto != null ? `$${dosDecimales(garantia.monto)}` : "todo lo que pagaste";
+    const adonde = garantia.metodo === "TARJETA" ? "a tu tarjeta" : "por transferencia";
+    if (!(await confirmar({
+      titulo: `¿Pedir la devolución de ${garantia.nombre_plan}?`,
+      mensaje: `Tu plan termina hoy y te devolvemos ${monto} ${adonde}. Tu empresa vuelve al plan gratis `
+             + "con todos sus comprobantes. La garantía se usa una sola vez.",
+      textoConfirmar: "Sí, devolver mi dinero", textoCancelar: "Mantener mi plan", peligro: true,
+    }))) return;
+    setDevolviendo(true);
+    try {
+      const r = await api.post("/api/v1/app/suscripcion/garantia");
+      avisos.exito(r.data.mensaje ?? "Listo: pediste tu devolución.", { duracion: 0 });
+      setGarantia(null);
+      recargar();
+    } catch (err) {
+      avisos.error(detalleError(err, "No se pudo pedir la devolución."));
+    } finally { setDevolviendo(false); }
   };
 
   const reactivar = async () => {
@@ -489,6 +532,31 @@ export default function PlanesPage() {
                     )}
                   </div>
                   )}
+
+                  {/* Garantía (solo esta pantalla web: la app no muestra pagos ni devoluciones) */}
+                  {esAdmin && garantia?.puede && (
+                    <div className="mt-4 flex items-start gap-3 rounded-xl p-3"
+                         style={{ background: VERDE_SUAVE, border: `1px solid ${VERDE_BORDE}` }}>
+                      <ShieldCheck size={22} className="shrink-0 text-exito" aria-hidden />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-texto">¿No te convence? Te devolvemos el 100%</p>
+                        <p className="text-xs text-tenue">
+                          {garantia.dias_restantes != null
+                            ? `Te ${garantia.dias_restantes === 1 ? "queda 1 día" : `quedan ${garantia.dias_restantes} días`} de garantía. Sin preguntas.`
+                            : "Mientras no te enviemos el primer resumen de tu declaración. Sin preguntas."}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={pedirDevolucion}
+                          disabled={devolviendo}
+                          className="mt-2 flex items-center gap-2 text-sm font-medium underline underline-offset-2 text-texto disabled:opacity-50"
+                        >
+                          {devolviendo && <Girando tamano="w-3.5 h-3.5" />}
+                          Pedir mi devolución
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -610,7 +678,7 @@ export default function PlanesPage() {
                   </button>
 
                   {/* Política de devolución (términos, sección 7): solo la primera compra */}
-                  <SelloGarantia titulo="Garantía de 7 días">
+                  <SelloGarantia titulo={`Garantía de ${periodo === "ANUAL" ? 15 : 7} días`}>
                     Si no te convence, te devolvemos el 100%. Sin preguntas.
                   </SelloGarantia>
 
@@ -962,7 +1030,7 @@ function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin,
       )}
       {/* Términos de Al Día v3, sección 9: solo la primera contratación */}
       <SelloGarantia titulo="Garantía de devolución">
-        Si todavía no empezamos a trabajar en tu cuenta, te devolvemos el 100%. Sin preguntas.
+        Mientras no te enviemos el primer resumen de tu declaración, te devolvemos el 100%. Sin preguntas.
       </SelloGarantia>
       <Link
         href="/al-dia"
@@ -1020,9 +1088,11 @@ function TarjetaGratis({ actual }: { actual: boolean }) {
 }
 
 // ── Garantía de devolución ───────────────────────────────────────────────────
-// Política de kipu.ec/terminos (sección 7) y términos de Al Día v3 (sección 9):
-// 100% sin preguntas, solo la primera compra de cada plan. Pro: 7 días.
-// Al Día: mientras no hayamos empezado a trabajar en la cuenta.
+// Política de kipu.ec/terminos (sección 7) y términos de Al Día (sección 9):
+// 100% sin preguntas, solo la primera compra de cada plan, una vez por RUC.
+// Pro: 7 días (mensual) o 15 (anual) desde el pago. Al Día: mientras no le
+// enviemos el primer resumen de una declaración. Se pide con el botón de la
+// suscripción activa (devolucion_service.garantia en el backend).
 const VERDE_SUAVE  = "color-mix(in srgb, var(--kipu-success) 10%, transparent)";
 const VERDE_BORDE  = "color-mix(in srgb, var(--kipu-success) 40%, transparent)";
 
@@ -1052,8 +1122,8 @@ function GarantiaDevolucion({ verPro, verAlDia }: { verPro: boolean; verAlDia: b
         Te devolvemos el 100%. Sin preguntas.
       </h2>
       <p className="mx-auto mt-2 max-w-xl text-sm md:text-base text-tenue">
-        Queremos que contrates tranquilo. Si no te convence, nos escribes y te devolvemos todo tu dinero a
-        la misma tarjeta. Sin trámites ni explicaciones.
+        Queremos que contrates tranquilo. Si no te convence, la pides aquí mismo, en Planes, y te
+        devolvemos todo tu dinero a la misma tarjeta. Sin trámites ni explicaciones.
       </p>
 
       <div className={`mx-auto mt-5 grid max-w-2xl gap-3 text-left ${verPro && verAlDia ? "md:grid-cols-2" : ""}`}>
@@ -1061,7 +1131,7 @@ function GarantiaDevolucion({ verPro, verAlDia }: { verPro: boolean; verAlDia: b
           <div className="rounded-xl p-4 bg-superficie border border-borde">
             <p className="text-sm font-bold text-texto">Kipu Al Día</p>
             <p className="text-sm text-tenue">
-              Mientras todavía no empecemos a trabajar en tu cuenta.
+              Mientras no te enviemos el primer resumen de tu declaración.
             </p>
           </div>
         )}
@@ -1069,14 +1139,14 @@ function GarantiaDevolucion({ verPro, verAlDia }: { verPro: boolean; verAlDia: b
           <div className="rounded-xl p-4 bg-superficie border border-borde">
             <p className="text-sm font-bold text-texto">Kipu Pro</p>
             <p className="text-sm text-tenue">
-              Dentro de los 7 días después de pagar.
+              Dentro de los 7 días después de pagar (mensual) o de los 15 días (anual).
             </p>
           </div>
         )}
       </div>
 
       <p className="mt-4 text-xs text-sutil">
-        Aplica a la primera compra de cada plan.{" "}
+        Aplica a la primera compra de cada plan, una vez por RUC.{" "}
         <a href={URL_TERMINOS} target="_blank" rel="noopener noreferrer"
            className="underline underline-offset-2 text-acento">
           Ver términos
