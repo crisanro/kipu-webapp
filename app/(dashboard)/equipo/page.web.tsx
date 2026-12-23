@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarCheck, KeyRound, Loader2, Users } from "lucide-react";
+import { CalendarCheck, KeyRound, Loader2, UserX, Users } from "lucide-react";
 import api from "@/lib/api";
 import { caja, ComprasCorto, Etiqueta, ResumenHasta, Vence, type CompraMes, type Limites, type Yo } from "./_comun";
 import { detalleError } from "@/lib/errores";
@@ -71,6 +71,7 @@ export default function EquipoAlDiaPage() {
   const [cargando,  setCargando]  = useState(true);
   const [error,     setError]     = useState("");
   const [soloMios,  setSoloMios]  = useState(true);
+  const [sinContador, setSinContador] = useState(false);   // superadmin: solo los que falta asignar
   const [hoy,       setHoy]       = useState(1);   // día del mes, al cargar
 
   useEffect(() => {
@@ -93,11 +94,13 @@ export default function EquipoAlDiaPage() {
   }, [router]);
 
   const grupos = useMemo(() => {
-    const lista = yo?.es_superadmin && soloMios && yo.es_contador
-      ? clientes.filter(c => c.contador?.nombre === yo.nombre)
-      : clientes;
+    const lista = sinContador
+      ? clientes.filter(c => !c.contador)
+      : yo?.es_superadmin && soloMios && yo.es_contador
+        ? clientes.filter(c => c.contador?.nombre === yo.nombre)
+        : clientes;
     return agrupar(lista, hoy);
-  }, [clientes, yo, soloMios, hoy]);
+  }, [clientes, yo, soloMios, sinContador, hoy]);
 
   const sinAsignar = clientes.filter(c => !c.contador).length;
 
@@ -126,18 +129,35 @@ export default function EquipoAlDiaPage() {
         )}
       </div>
 
-      {yo?.es_superadmin && yo.es_contador && (
-        <label className="flex items-center gap-2 text-sm text-tenue">
-          <input className="accent-acento" type="checkbox" checked={soloMios} onChange={e => setSoloMios(e.target.checked)} />
-          Ver solo los que atiendo yo
-        </label>
+      {yo?.es_superadmin && (yo.es_contador || sinAsignar > 0 || sinContador) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {yo.es_contador && (
+            <label className={`flex items-center gap-2 text-sm text-tenue ${sinContador ? "opacity-50" : ""}`}>
+              <input className="accent-acento" type="checkbox" checked={soloMios} disabled={sinContador}
+                     onChange={e => setSoloMios(e.target.checked)} />
+              Ver solo los que atiendo yo
+            </label>
+          )}
+          {/* Los nuevos se asignan solos al contador con menos clientes; aquí quedan los que no se pudo */}
+          {(sinAsignar > 0 || sinContador) && (
+            <button type="button" aria-pressed={sinContador} onClick={() => setSinContador(v => !v)}
+                    className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg text-alerta"
+                    style={sinContador
+                      ? { background: "color-mix(in srgb, var(--kipu-warning) 14%, transparent)", border: "1px solid var(--kipu-warning)" }
+                      : caja}>
+              <UserX size={14} /> {sinContador ? "Ver todos" : `Solo sin contador (${sinAsignar})`}
+            </button>
+          )}
+        </div>
       )}
 
       {error && <p className="text-sm text-peligro">{error}</p>}
 
       {grupos.length === 0 && !error && (
         <div className="rounded-xl p-8 text-center text-sm" style={{ ...caja, color: "var(--kipu-muted)" }}>
-          No hay clientes de Kipu Al Día {yo?.es_superadmin ? "todavía" : "asignados a ti"}.
+          {sinContador
+            ? "Todos los clientes tienen contador."
+            : `No hay clientes de Kipu Al Día ${yo?.es_superadmin ? "todavía" : "asignados a ti"}.`}
         </div>
       )}
 
