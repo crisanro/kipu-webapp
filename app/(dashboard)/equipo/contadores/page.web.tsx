@@ -4,7 +4,7 @@ import { useConfirmar } from "@/components/ui/Confirmar";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, UserPlus } from "lucide-react";
+import { ArrowLeft, Loader2, Search, UserPlus, X } from "lucide-react";
 import api from "@/lib/api";
 import { caja, campo, fecha } from "../_comun";
 import { detalleError } from "@/lib/errores";
@@ -14,7 +14,12 @@ interface Contador {
   activo: boolean; clientes: number; alta_at: string; baja_at: string | null;
 }
 
-const VACIO = { email: "", nombre: "", identificacion: "", telefono: "" };
+/** Una cuenta de Kipu (GET /contadores/cuentas): de ahí sale el contador. */
+interface Cuenta {
+  id: string; email: string; nombre: string | null; empresas: number; es_contador: boolean; es_yo: boolean;
+}
+
+const VACIO = { nombre: "", identificacion: "", telefono: "" };
 
 export default function ContadoresPage() {
   const confirmar = useConfirmar();
@@ -24,6 +29,12 @@ export default function ContadoresPage() {
   const [enviando, setEnviando] = useState(false);
   const [error,    setError]    = useState("");
   const [aviso,    setAviso]    = useState("");
+  // La cuenta: se busca por correo o nombre y se elige (el superadmin también puede ser contador)
+  const [buscar,     setBuscar]     = useState("");
+  const [resultados, setResultados] = useState<Cuenta[]>([]);
+  const [buscando,   setBuscando]   = useState(false);
+  const [cuenta,     setCuenta]     = useState<Cuenta | null>(null);
+  const [yo,         setYo]         = useState<Cuenta | null>(null);
 
   const recargar = useCallback(async () => {
     try {
@@ -33,6 +44,39 @@ export default function ContadoresPage() {
       setError(detalleError(err, "No pudimos cargar los contadores."));
     }
   }, []);
+
+  // ¿El superadmin ya es contador? Si no, puede agregarse con un clic
+  useEffect(() => {
+    let vivo = true;
+    api.get("/api/v1/admin/al-dia/contadores/cuentas", { params: { yo: true } })
+      .then(r => { if (vivo) setYo(r.data.data?.[0] ?? null); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [lista]);
+
+  // Buscar mientras escribe (desde 3 letras, medio segundo después de la última)
+  useEffect(() => {
+    const q = buscar.trim();
+    if (q.length < 3) return;
+    let vivo = true;
+    const t = setTimeout(() => {
+      setBuscando(true);
+      api.get("/api/v1/admin/al-dia/contadores/cuentas", { params: { q } })
+        .then(r => { if (vivo) setResultados(r.data.data ?? []); })
+        .catch((err: unknown) => { if (vivo) setError(detalleError(err, "No pudimos buscar las cuentas.")); })
+        .finally(() => { if (vivo) setBuscando(false); });
+    }, 500);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [buscar]);
+
+  const elegir = (c: Cuenta) => {
+    setCuenta(c);
+    setForm({ ...VACIO, nombre: c.nombre ?? "" });
+    setBuscar("");
+    setResultados([]);
+    setError("");
+    setAviso("");
+  };
 
   useEffect(() => {
     let vivo = true;
@@ -47,13 +91,19 @@ export default function ContadoresPage() {
   }, [router]);
 
   const alta = async () => {
+    if (!cuenta) return;
     setEnviando(true);
     setError("");
     setAviso("");
     try {
-      await api.post("/api/v1/admin/al-dia/contadores", { ...form, telefono: form.telefono || null });
-      setAviso(`${form.nombre.toUpperCase()} ya es parte del equipo. Asígnale clientes desde cada cliente.`);
+      await api.post("/api/v1/admin/al-dia/contadores", {
+        profile_id: cuenta.id, ...form, telefono: form.telefono || null,
+      });
+      setAviso(cuenta.es_yo
+        ? "Ya eres parte del equipo como contador. Los clientes nuevos también te pueden tocar a ti."
+        : `${form.nombre.toUpperCase()} ya es parte del equipo. Asígnale clientes desde cada cliente.`);
       setForm(VACIO);
+      setCuenta(null);
       await recargar();
     } catch (err: unknown) {
       setError(detalleError(err, "No se pudo dar de alta."));
@@ -78,7 +128,8 @@ export default function ContadoresPage() {
     }
   };
 
-  const completo = form.email.includes("@") && form.nombre.trim().length >= 3 && /^\d{10}(\d{3})?$/.test(form.identificacion);
+  const completo = !!cuenta && form.nombre.trim().length >= 3 && /^\d{10}(\d{3})?$/.test(form.identificacion);
+  const q = buscar.trim();
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
@@ -93,22 +144,81 @@ export default function ContadoresPage() {
           <UserPlus className="text-acento" size={16} /> Agregar contador
         </p>
         <p className="text-xs text-sutil">
-          Primero debe crear su cuenta en Kipu con su correo. Para entrar al panel, invítalo también a la empresa de Kipu.
+          Búscalo por el correo o el nombre de su cuenta de Kipu. Debe tener su cuenta con su propia empresa
+          registrada: con ella entra al panel y te factura sus servicios.
         </p>
-        <div className="grid sm:grid-cols-2 gap-2">
-          <input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} type="email"
-                 placeholder="Correo de su cuenta de Kipu" className="px-3 py-2 rounded-lg text-sm" style={campo} />
+
+        {!cuenta ? (
+          <div className="space-y-2">
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-sutil" aria-hidden />
+              <input value={buscar} onChange={e => setBuscar(e.target.value)} type="search"
+                     placeholder="Correo o nombre de su cuenta de Kipu"
+                     className="w-full pl-8 pr-3 py-2 rounded-lg text-sm" style={campo} />
+            </div>
+            {yo && !yo.es_contador && (
+              <button type="button" onClick={() => elegir(yo)} className="text-xs font-semibold underline text-acento">
+                Agregarme a mí como contador
+              </button>
+            )}
+            {q.length >= 3 && (
+              buscando ? (
+                <div className="flex justify-center py-3"><Loader2 size={16} className="animate-spin text-sutil" /></div>
+              ) : resultados.length === 0 ? (
+                <p className="text-xs text-tenue">
+                  Ninguna cuenta de Kipu con «{q}». Pídele que se registre y cree su empresa primero.
+                </p>
+              ) : (
+                <ul className="rounded-lg overflow-hidden" style={campo}>
+                  {resultados.map(c => (
+                    <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 border-t border-borde first:border-t-0">
+                      <div className="min-w-0">
+                        <p className="text-sm truncate text-texto">{c.nombre || c.email}{c.es_yo && " (tú)"}</p>
+                        <p className="text-xs truncate text-sutil">
+                          {c.email} · {c.empresas === 1 ? "1 empresa" : `${c.empresas} empresas`}
+                        </p>
+                      </div>
+                      {c.es_contador ? (
+                        <span className="text-xs shrink-0 text-exito">Ya es contador</span>
+                      ) : (
+                        <button type="button" onClick={() => elegir(c)}
+                                className="text-xs font-semibold shrink-0 px-3 py-1.5 rounded-lg text-white bg-acento">
+                          Elegir
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3 rounded-lg px-3 py-2" style={campo}>
+            <div className="min-w-0">
+              <p className="text-sm truncate text-texto">{cuenta.nombre || cuenta.email}{cuenta.es_yo && " (tú)"}</p>
+              <p className="text-xs truncate text-sutil">{cuenta.email}</p>
+            </div>
+            <button type="button" onClick={() => { setCuenta(null); setForm(VACIO); }} aria-label="Elegir otra cuenta"
+                    className="p-1 rounded text-sutil hover:text-texto">
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {cuenta && <div className="grid sm:grid-cols-2 gap-2">
           <input value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })}
                  placeholder="Nombres y apellidos" className="px-3 py-2 rounded-lg text-sm" style={campo} />
           <input value={form.identificacion} onChange={e => setForm({ ...form, identificacion: e.target.value.replace(/\D/g, "") })}
                  inputMode="numeric" maxLength={13} placeholder="Cédula" className="px-3 py-2 rounded-lg text-sm" style={campo} />
           <input value={form.telefono} onChange={e => setForm({ ...form, telefono: e.target.value })} type="tel"
                  inputMode="tel" maxLength={20} placeholder="Teléfono (opcional)" className="px-3 py-2 rounded-lg text-sm" style={campo} />
-        </div>
-        <button type="button" onClick={alta} disabled={!completo || enviando}
-                className="px-4 py-2 rounded-lg text-white text-sm font-semibold disabled:opacity-50 bg-acento">
-          {enviando ? "Guardando..." : "Agregar al equipo"}
-        </button>
+        </div>}
+        {cuenta && (
+          <button type="button" onClick={alta} disabled={!completo || enviando}
+                  className="px-4 py-2 rounded-lg text-white text-sm font-semibold disabled:opacity-50 bg-acento">
+            {enviando ? "Guardando..." : "Agregar al equipo"}
+          </button>
+        )}
         {error && <p className="text-sm text-peligro">{error}</p>}
         {aviso && <p className="text-sm text-exito">{aviso}</p>}
       </div>
@@ -153,7 +263,7 @@ export default function ContadoresPage() {
         )}
       </div>
       <p className="text-xs text-sutil">
-        Para reactivar a alguien dado de baja, vuelve a agregarlo con el mismo correo.
+        Para reactivar a alguien dado de baja, búscalo otra vez y agrégalo.
       </p>
     </div>
   );
