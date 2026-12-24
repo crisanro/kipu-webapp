@@ -48,6 +48,20 @@ function limpiarStorage() {
   sessionStorage.removeItem(SESSION_EMPRESA_KEY);
 }
 
+// El importador del SRI (extensión) usa el token que la web le deja en el navegador
+// y el backend lo rechaza si le quedan menos de 5 minutos (/auth/ping). Firebase solo
+// lo renueva a 30 s de vencer: se renueva antes y se revisa seguido.
+const MARGEN_TOKEN_EXT = 15 * 60 * 1000;   // renovar si le quedan menos de 15 min
+const REVISAR_TOKEN_EXT = 5 * 60 * 1000;   // revisar cada 5 min
+
+async function tokenParaExtension(user: User): Promise<string> {
+  const r = await user.getIdTokenResult();
+  const queda = new Date(r.expirationTime).getTime() - Date.now();
+  if (queda >= MARGEN_TOKEN_EXT) return r.token;
+  // Sin red no se puede renovar: el de siempre (la próxima revisión lo intenta)
+  return user.getIdToken(true).catch(() => r.token);
+}
+
 async function cargarEmpresas(token: string) {
   const res = await api.get("/api/v1/app/usuarios/empresas", {
     headers: { Authorization: `Bearer ${token}` },
@@ -112,16 +126,15 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       // Versiones anteriores de la app dejaban aquí el token (solo lo usa la extensión de la web)
       if (ES_APP_NATIVA) LS_KEYS.forEach((k) => localStorage.removeItem(k));
       try {
-        const token = await user.getIdToken();
+        const token = await tokenParaExtension(user);
         guardarParaExtension("token", token);
 
         if (!refreshInterval) {
           refreshInterval = setInterval(async () => {
             try {
-              const t = await user.getIdToken(true);
-              guardarParaExtension("token", t);
+              guardarParaExtension("token", await tokenParaExtension(user));
             } catch {}
-          }, 50 * 60 * 1000);
+          }, REVISAR_TOKEN_EXT);
         }
 
         // Ya cargado para este usuario → no repetir
