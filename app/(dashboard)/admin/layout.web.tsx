@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, LifeBuoy, Activity, Bell, Undo2, Database } from "lucide-react";
+import { LayoutDashboard, Users, LifeBuoy, Activity, Bell, Undo2, Database, Smartphone } from "lucide-react";
 
 const NAV = [
   { href: "/admin",                label: "Resumen",        icon: LayoutDashboard, exact: true },
@@ -11,6 +11,7 @@ const NAV = [
   { href: "/admin/diagnostico",    label: "Diagnóstico",    icon: Activity },
   { href: "/admin/devoluciones",   label: "Devoluciones",   icon: Undo2 },
   { href: "/admin/catastro",       label: "Catastro SRI",   icon: Database },
+  { href: "/admin/versiones-app",  label: "Versiones app",  icon: Smartphone },
   { href: "/admin/notificaciones", label: "Notificaciones", icon: Bell },
 ];
 
