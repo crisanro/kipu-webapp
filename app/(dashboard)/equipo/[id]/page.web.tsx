@@ -398,12 +398,15 @@ export default function ClienteAlDiaPage() {
           RUC {d.emisor.ruc} · IVA {d.emisor.periodo_iva === "SEMESTRAL" ? "semestral" : "mensual"}
           {d.emisor.regimen && ` · ${d.emisor.regimen}`}
         </p>
-        <p className="text-sm text-tenue">
-          {d.contacto?.nombre ?? "—"} · {d.contacto?.email ?? "sin correo"}
-          {wa && (
-            <> · <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline text-acento"><MessageCircle size={13} /> {d.contacto?.whatsapp}</a></>
-          )}
-        </p>
+        {/* El contacto del cliente solo le llega al superadmin: al contador, null */}
+        {d.contacto && (
+          <p className="text-sm text-tenue">
+            {d.contacto.nombre ?? "—"} · {d.contacto.email ?? "sin correo"}
+            {wa && (
+              <> · <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline text-acento"><MessageCircle size={13} /> {d.contacto.whatsapp}</a></>
+            )}
+          </p>
+        )}
         <p className="text-xs text-sutil">
           Suscripción {d.suscripcion.estado.toLowerCase()} · pagado hasta {fecha(d.suscripcion.pagado_hasta)}
           {d.suscripcion.cancela && " · cancela al fin del período"}
