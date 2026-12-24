@@ -14,6 +14,7 @@ import DocumentosRecibidos from "./components/DocumentosRecibidos";
 import AccesosRapidos from "./components/AccesosRapidos";
 import OfertaRenta from "@/components/renta/OfertaRenta";
 import ContadorGratis from "@/components/uso-justo/ContadorGratis";
+import { TarjetaVersion } from "@/components/shell/AvisoVersion";
 import { ES_APP_NATIVA, rutaFueraDelPlan } from "@/lib/plataforma";
 import { alDiaNoAplica } from "@/lib/planes";
 import { usePermiso } from "@/hooks/usePermiso";
@@ -116,6 +117,9 @@ export default function DashboardPage() {
           <span className="hidden sm:inline">Nueva Factura</span>
         </Link>
       </div>
+
+      {/* App de las tiendas: hay una versión nueva (solo en la app) */}
+      <TarjetaVersion />
 
       {/* Checklist onboarding (incluye paso 6: activar producción) */}
       {data?.health && !data.health.en_produccion && (

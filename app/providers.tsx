@@ -15,6 +15,7 @@ import { guardarVolver } from "@/lib/volver";
 import { ProveedorAvisos } from "@/components/ui/Avisos";
 import { ProveedorConfirmar } from "@/components/ui/Confirmar";
 import PuenteNativo from "@/components/shell/PuenteNativo";
+import { PantallaActualizar, useVersionApp } from "@/components/shell/AvisoVersion";
 import { ES_APP_NATIVA, guardarParaExtension } from "@/lib/plataforma";
 import { Girando } from "@/components/ui/Esqueleto";
 
@@ -71,6 +72,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const pathnameRef = useRef(pathname);
   const [listo, setListoLocal] = useState(false);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  // App de las tiendas más vieja que la mínima: no se usa hasta actualizarla
+  const version = useVersionApp();
 
   // pathname actualizado sin re-suscribir Firebase en cada navegación
   useEffect(() => {
@@ -219,7 +222,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const contenido = esRutaContenido(pathname);
 
   let pantalla: React.ReactNode;
-  if (errorCarga && !contenido) {
+  if (version?.estado === "OBLIGATORIO") {
+    pantalla = <PantallaActualizar version={version} />;
+  } else if (errorCarga && !contenido) {
     pantalla = (
       <div className="h-screen flex flex-col items-center justify-center gap-4 p-6 text-center bg-fondo text-texto">
         <p className="text-sm max-w-xs text-tenue">{errorCarga}</p>
@@ -253,7 +258,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         {/* useAvisos() y useConfirmar() en cualquier pantalla (components/ui) */}
         <ProveedorAvisos>
           <ProveedorConfirmar>
-            <PuenteNativo listo={listo || !!errorCarga || contenido} />
+            <PuenteNativo listo={listo || !!errorCarga || contenido || version?.estado === "OBLIGATORIO"} />
             {pantalla}
           </ProveedorConfirmar>
         </ProveedorAvisos>
