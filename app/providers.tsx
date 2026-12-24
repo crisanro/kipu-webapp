@@ -154,14 +154,18 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           data.empresas[0];
 
         // Modo contador abierto en esta pestaña (lib/modoContador.ts): sigue en la
-        // empresa del cliente. La extensión se queda con la empresa propia.
+        // empresa del cliente
         const delCliente = data.equipoAlDia ? empresaModoContador() : null;
         if (!data.equipoAlDia) olvidarModoContador();
         setEmpresa(delCliente ?? aEmpresa(empresaActual));
 
-        guardarParaExtension("emisor", String(empresaActual.id));
-        guardarParaExtension("ruc",    empresaActual.ruc);
-        guardarParaExtension("razon",  empresaActual.razon_social);
+        // El importador del SRI (extensión) sube las compras a esta empresa: en modo
+        // contador, a la del cliente (el backend se lo permite y la extensión revisa
+        // que la sesión del SRI sea de ese RUC). Al salir, la recarga vuelve a la propia.
+        const paraExtension = delCliente ?? empresaActual;
+        guardarParaExtension("emisor", String(paraExtension.id));
+        guardarParaExtension("ruc",    paraExtension.ruc);
+        guardarParaExtension("razon",  paraExtension.razon_social);
 
         // Solo se marca como cargado cuando TODO salió bien
         cargadoPara.current = user.uid;
