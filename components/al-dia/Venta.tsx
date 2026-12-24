@@ -169,8 +169,10 @@ function useVentasMesPasado(enProduccion: boolean): Ventas | null {
 }
 
 // ── Encabezado ────────────────────────────────────────────────────────────────
-export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContratar }: {
+export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContratar, antes = null, aviso = null }: {
   precio: number | null; base?: number | null; periodo?: "MENSUAL" | "ANUAL"; onContratar: () => void;
+  antes?: number | null;     // precio normal, tachado, si se cobra el de fundador
+  aviso?: ReactNode;         // "Precio de fundador: quedan N de 20 cupos"
 }) {
   return (
     <CajaHero icono={<CalendarCheck size={18} />} nombre={ES_APP_NATIVA ? "Kipu Al Día · Tu contador" : "Kipu Al Día"}>
@@ -201,6 +203,9 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
       <div className="flex flex-wrap items-center gap-4 pt-1">
         {precio !== null ? (
           <div>
+            {antes !== null && antes > precio && (
+              <s className="text-lg font-semibold mr-2 text-sutil">${antes.toFixed(2)}</s>
+            )}
             <span className="text-3xl font-extrabold text-texto">${precio.toFixed(2)}</span>
             <span className="text-sm ml-1.5 text-tenue">
               {periodo === "ANUAL" ? "al año" : "al mes"}, IVA incluido
@@ -209,6 +214,7 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
             {base !== null && (
               <p className="text-xs mt-0.5 text-sutil">${base.toFixed(2)} + IVA</p>
             )}
+            {aviso}
           </div>
         ) : (
           <span className="text-sm text-sutil">

@@ -20,6 +20,50 @@ export interface PreciosPlan {
   ANUAL:   PrecioStripe | null;
 }
 
+// Precio de fundador de Al Día (términos 5.0): mientras queden cupos, el backend
+// cobra estos Price en vez de los normales (null = no hay o se acabaron).
+export interface OfertaFundador {
+  cupos:   number;
+  quedan:  number;
+  precios: PreciosPlan;
+}
+
+/** Los precios que se cobran hoy: el de fundador donde lo hay; si no, el normal. */
+export function conFundador(normal: PreciosPlan | null | undefined,
+                            fundador: OfertaFundador | null | undefined): PreciosPlan | null {
+  if (!fundador) return normal ?? null;
+  return {
+    MENSUAL: fundador.precios.MENSUAL ?? normal?.MENSUAL ?? null,
+    ANUAL:   fundador.precios.ANUAL   ?? normal?.ANUAL   ?? null,
+  };
+}
+
+/** "Precio de fundador: quedan N de 20 cupos · después $29,99 al mes" (nada si en ese periodo no hay). */
+export function AvisoFundador({ fundador, normal, periodo, className = "" }: {
+  fundador: OfertaFundador | null | undefined;
+  normal:   PreciosPlan | null | undefined;
+  periodo:  Periodo;
+  className?: string;
+}) {
+  const suyo = fundador?.precios?.[periodo];
+  if (!fundador || !suyo) return null;
+  const despues = normal?.[periodo]?.total ?? null;
+  return (
+    <p className={`text-xs font-semibold text-acento ${className}`}>
+      Precio de fundador: quedan {fundador.quedan} de {fundador.cupos} cupos
+      {despues !== null && despues > suyo.total
+        && ` · después ${dolares(despues)} ${periodo === "ANUAL" ? "al año" : "al mes"}`}
+      . Lo mantienes mientras sigas suscrito.
+    </p>
+  );
+}
+
+/** El precio normal tachado, cuando el que se cobra es el de fundador. */
+export function PrecioAntes({ antes, ahora }: { antes: number | null | undefined; ahora: number | null }) {
+  if (antes == null || ahora === null || antes <= ahora) return null;
+  return <s className="text-lg font-semibold text-sutil">{dolares(antes)}</s>;
+}
+
 /** Cuánto se ahorra en un año pagando anual frente a 12 meses (null si falta un precio o no hay ahorro). */
 export function ahorroAnual(p: PreciosPlan | null | undefined): number | null {
   if (!p?.MENSUAL || !p?.ANUAL) return null;

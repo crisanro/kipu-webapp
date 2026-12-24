@@ -14,7 +14,9 @@ import {
   HeroAlDia, DemoAlDia, ComoFunciona, QueIncluye, Confianza, GarantiaAlDia, Preguntas,
 } from "@/components/al-dia/Venta";
 import SoloWeb from "@/components/SoloWeb";
-import SelectorPeriodo, { periodoDisponible, type Periodo, type PreciosPlan } from "@/components/SelectorPeriodo";
+import SelectorPeriodo, {
+  AvisoFundador, conFundador, periodoDisponible, type OfertaFundador, type Periodo, type PreciosPlan,
+} from "@/components/SelectorPeriodo";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { alDiaNoAplica } from "@/lib/planes";
 
@@ -25,6 +27,8 @@ import { detalleError } from "@/lib/errores";
 interface Estado {
   disponible:           boolean;
   precios:              PreciosPlan;   // mensual y anual, de Stripe (null = no se ofrece)
+  fundador:             OfertaFundador | null;   // precio de fundador mientras queden cupos
+  es_fundador:          boolean;                 // ya paga con el precio de fundador
   precio_renta:         { total: number } | null;   // Kipu Renta (Stripe), para quien no llega a 6 meses
   motivo_no_elegible:   string | null;
   version_terminos:     string;
@@ -146,8 +150,13 @@ export default function KipuAlDiaPage() {
   const caja = { background: "var(--kipu-surface)", border: "1px solid var(--kipu-border)" };
   // Si el elegido no se ofrece, el otro. Sin el precio de Stripe no se muestra un monto (se ve al pagar).
   const periodo = periodoDisponible(estado?.precios, periodoElegido);
-  const precio  = estado?.precios?.[periodo]?.total ?? null;
-  const base    = estado?.precios?.[periodo]?.base  ?? null;   // sin IVA (IVA_RATE del .env del backend)
+  // Lo que se cobra hoy: el de fundador mientras queden cupos (el backend elige el Price)
+  const preciosHoy = conFundador(estado?.precios, estado?.fundador);
+  const precio  = preciosHoy?.[periodo]?.total ?? null;
+  const base    = preciosHoy?.[periodo]?.base  ?? null;   // sin IVA (IVA_RATE del .env del backend)
+  const precioNormal = estado?.precios?.[periodo]?.total ?? null;
+  const avisoFundador = <AvisoFundador fundador={estado?.fundador} normal={estado?.precios} periodo={periodo}
+                                       className="mt-1" />;
   const unidad  = periodo === "ANUAL" ? "al año" : "al mes";
 
   if (cargando) {
@@ -220,7 +229,8 @@ export default function KipuAlDiaPage() {
         </label>
 
         <div className="flex flex-col items-center gap-1.5 pt-1">
-          <SelectorPeriodo valor={periodo} onCambio={setPeriodo} precios={estado?.precios} />
+          <SelectorPeriodo valor={periodo} onCambio={setPeriodo} precios={preciosHoy} />
+          {avisoFundador}
           {precio !== null && (base !== null || periodo === "ANUAL") && (
             <p className="text-xs text-sutil">
               {base !== null && `$${base.toFixed(2)} + IVA`}
@@ -315,7 +325,8 @@ export default function KipuAlDiaPage() {
             </SoloWeb>
           </div>
         )}
-        <HeroAlDia precio={precio} base={base} periodo={periodo} onContratar={irAContratar} />
+        <HeroAlDia precio={precio} base={base} periodo={periodo} onContratar={irAContratar}
+                   antes={estado?.fundador?.precios?.[periodo] ? precioNormal : null} aviso={avisoFundador} />
         <DemoAlDia ruc={empresa?.ruc} semestral={empresa?.periodo_iva === "SEMESTRAL"} enProduccion={enProduccion} />
         <ComoFunciona />
         <QueIncluye precioRenta={estado?.precio_renta?.total ?? null} />
@@ -373,6 +384,15 @@ export default function KipuAlDiaPage() {
             {estado.period_end ? new Date(estado.period_end).toLocaleDateString("es-EC") : "—"}.
             Cualquier duda, escríbenos por WhatsApp de lunes a viernes, de 8:00 a 17:00.
           </p>
+          {/* El portal de Stripe ofrece solo los precios normales (términos 5.0) */}
+          {estado.es_fundador && (
+            <p className="text-sm text-tenue">
+              Tienes el <b className="text-texto">precio de fundador</b>: lo mantienes mientras sigas suscrito.
+              Para pasar de mensual a anual, o al revés, sin perderlo,{" "}
+              <a href={enlaceWhatsAppSoporte("Hola, tengo el precio de fundador de Kipu Al Día y quiero cambiar entre mensual y anual.")}
+                 target="_blank" rel="noopener noreferrer" className="underline text-acento">escríbenos</a>.
+            </p>
+          )}
           {esAdmin && (ES_APP_NATIVA ? (
             // App: sin enlaces de pago; tarjeta, cancelación o pagos, por WhatsApp
             <a href={whatsappPago} target="_blank" rel="noopener noreferrer"

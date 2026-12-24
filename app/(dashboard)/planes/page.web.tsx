@@ -6,7 +6,10 @@ import Link from "next/link";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
 import { detalleError } from "@/lib/errores";
-import SelectorPeriodo, { ahorroAnual, periodoDisponible, type Periodo, type PreciosPlan } from "@/components/SelectorPeriodo";
+import SelectorPeriodo, {
+  AvisoFundador, PrecioAntes, ahorroAnual, conFundador, periodoDisponible,
+  type OfertaFundador, type Periodo, type PreciosPlan,
+} from "@/components/SelectorPeriodo";
 import {
   CreditCard, Zap, RefreshCw,
   CheckCircle2, AlertTriangle, TrendingDown, Star, ArrowRight, Info, CalendarCheck, MinusCircle, ShieldCheck
@@ -115,10 +118,11 @@ export default function PlanesPage() {
 
   // Aparte del resto: si Stripe no responde, la página sigue funcionando
   const [precios, setPrecios] = useState<Precios | null>(null);
+  const [fundador, setFundador] = useState<OfertaFundador | null>(null);   // Al Día, mientras queden cupos
   const [precioFallo, setPrecioFallo] = useState(false);
   useEffect(() => {
     api.get("/api/v1/app/suscripcion/precios")
-      .then((r) => setPrecios(r.data.data ?? null))
+      .then((r) => { setPrecios(r.data.data ?? null); setFundador(r.data.fundador ?? null); })
       .catch(() => setPrecioFallo(true));
   }, []);
 
@@ -584,6 +588,7 @@ export default function PlanesPage() {
                 <TarjetaAlDia
                   estado={alDia}
                   precios={precios?.AL_DIA ?? null}
+                  fundador={fundador}
                   periodo={periodoSel}
                   enProduccion={enProduccion}
                   esAdmin={esAdmin}
@@ -907,13 +912,15 @@ function AhorroAnual({ precios }: { precios: PreciosPlan | null | undefined }) {
 
 // ── Tarjeta Kipu Al Día (la recomendada) ─────────────────────────────────────
 // Los términos y el pago están en /al-dia: aquí se presenta y se lleva allá.
-function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin, tienePro, noAplica }: {
-  estado: EstadoAlDia | null; precios: PreciosPlan | null; periodo: Periodo;
+function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, enProduccion, esAdmin, tienePro, noAplica }: {
+  estado: EstadoAlDia | null; precios: PreciosPlan | null; fundador: OfertaFundador | null; periodo: Periodo;
   enProduccion: boolean; esAdmin: boolean; tienePro: boolean;
   noAplica: boolean;   // sociedad u obligado a llevar contabilidad (lib/planes.ts: alDiaNoAplica)
 }) {
   // El mismo Mensual / Anual de arriba; si Al Día no se ofrece en ese, el otro
-  const periodo = periodoDisponible(precios, pedido);
+  const periodo = periodoDisponible(normales, pedido);
+  // Lo que se cobra hoy: el de fundador mientras queden cupos
+  const precios = conFundador(normales, fundador);
   const total = precios?.[periodo]?.total ?? null;   // sin Stripe no se inventa un monto
   const base  = precios?.[periodo]?.base  ?? null;   // sin IVA (el backend lo saca con IVA_RATE del .env)
   const unidad = periodo === "ANUAL" ? "año" : "mes";
@@ -963,6 +970,7 @@ function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin,
         </p>
         {total !== null ? (
           <div className="flex items-baseline gap-2">
+            {fundador?.precios?.[periodo] && <PrecioAntes antes={normales?.[periodo]?.total} ahora={total} />}
             <span className="text-4xl font-extrabold text-texto">${total.toFixed(2)}</span>
             <span className="text-sm text-sutil">IVA incluido / {unidad}</span>
           </div>
@@ -979,6 +987,7 @@ function TarjetaAlDia({ estado, precios, periodo: pedido, enProduccion, esAdmin,
           </p>
         )}
         {periodo === "ANUAL" && <AhorroAnual precios={precios} />}
+        <AvisoFundador fundador={fundador} normal={normales} periodo={periodo} className="mt-1" />
         <p className="text-xs mt-1 text-sutil">
           Tu precio no sube mientras sigas suscrito. Sin permanencia.
         </p>
