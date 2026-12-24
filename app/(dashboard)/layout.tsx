@@ -7,6 +7,8 @@ import { useAuthStore } from "@/store/auth.store";
 import { useSandboxStore } from "@/store/sandbox.store";
 import PWAInstallBanner from "@/components/PWAInstallBanner";
 import AvisoShell from "@/components/shell/AvisoShell";
+import AvisoModoContador from "@/components/shell/AvisoModoContador";
+import { esModoContador, pantallaDelContador } from "@/lib/modoContador";
 import {
   registrarNotificaciones,
   escucharPrimerPlano,
@@ -51,7 +53,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const pathname = usePathname();
   const { empresa, empresas, role } = useAuthStore();
-  const { activo: sandbox, setSandbox, porPruebas, forzarPorPruebas } = useSandboxStore();
+  // Modo contador (lib/modoContador.ts): la empresa de un cliente de Al Día, sin sandbox
+  const modoContador = esModoContador(empresa);
+  const { activo: sandboxGuardado, setSandbox, porPruebas, forzarPorPruebas } = useSandboxStore();
+  const sandbox = sandboxGuardado && !modoContador;
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -88,6 +93,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (fueraDelPlan) router.replace("/dashboard");
   }, [fueraDelPlan, router]);
 
+  // Modo contador: solo Reportes, emitidos y compras; lo demás (también un enlace
+  // o una dirección escrita a mano) lleva a Reportes
+  const fueraDelContador = modoContador && !pantallaDelContador(pathname);
+  useEffect(() => {
+    if (fueraDelContador) router.replace("/reportes");
+  }, [fueraDelContador, router]);
+
   const firmaOk = empresa?.firma_ok ?? false;
   const puedeProduccion = firmaOk && empresa?.ambiente === 2;
 
@@ -95,15 +107,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (!firmaOk) setSandbox(false);
   }, [firmaOk, setSandbox]);
 
+  // (En modo contador no: el sandbox se guarda en el navegador y es de su propia empresa)
   useEffect(() => {
-    if (firmaOk && empresa?.ambiente === 1) forzarPorPruebas();
-  }, [firmaOk, empresa?.ambiente, forzarPorPruebas]);
+    if (firmaOk && empresa?.ambiente === 1 && !modoContador) forzarPorPruebas();
+  }, [firmaOk, empresa?.ambiente, forzarPorPruebas, modoContador]);
 
   // Ya en producción: el sandbox que puso la etapa de pruebas se apaga solo
   // (en cualquier navegador o dispositivo, no solo donde se pulsó el botón)
   useEffect(() => {
-    if (empresa?.ambiente === 2 && porPruebas) setSandbox(false);
-  }, [empresa?.ambiente, porPruebas, setSandbox]);
+    if (empresa?.ambiente === 2 && porPruebas && !modoContador) setSandbox(false);
+  }, [empresa?.ambiente, porPruebas, setSandbox, modoContador]);
 
   const { notificaciones, noLeidas, loading: loadingNotifs, marcarLeida, marcarTodasLeidas } =
     useNotificaciones(false);
@@ -125,8 +138,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const hayEmpresa = !!empresa?.id;
 
   useEffect(() => {
-    // Sin empresa todavía no existe el perfil: registrar el dispositivo daba 400
-    if (!hayEmpresa) return;
+    // Sin empresa todavía no existe el perfil: registrar el dispositivo daba 400.
+    // En modo contador tampoco: los avisos de esa empresa son de su dueño.
+    if (!hayEmpresa || modoContador) return;
     montado.current = true;
     // Intento automático (Chrome muestra la pregunta). Si el permiso sigue sin
     // decidirse (Firefox/Safari lo exigen desde un clic), se ofrece el botón.
@@ -143,7 +157,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       desuscribirPush.current?.();
       desuscribirPush.current = undefined;
     };
-  }, [activarPush, hayEmpresa]);
+  }, [activarPush, hayEmpresa, modoContador]);
 
   const activarNotificaciones = () => {
     setBotonNotif(false);
@@ -193,7 +207,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex h-screen overflow-hidden bg-fondo">
       {/* Ctrl+K / ⌘K: crear, ir a una pantalla o hacer una acción */}
-      <PaletaComandos />
+      {!modoContador && <PaletaComandos />}
       {showLogoutModal && (
         <ModalLogout
           onConfirm={handleLogout}
@@ -247,6 +261,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           sandbox={sandbox}
           onAbrirNotificaciones={() => setDrawerOpen(true)}
         />
+        <AvisoModoContador />
 
         {/* Abajo deja el alto de la barra de pestañas (--alto-barra-inferior, globals.css) */}
         <main ref={setMainEl} className="flex-1 overflow-y-auto pb-[var(--alto-barra-inferior,0px)]">
@@ -279,7 +294,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             }) : null}
           />
 
-          {fueraDelPlan ? null : children}
+          {fueraDelPlan || fueraDelContador ? null : children}
         </main>
       </div>
 

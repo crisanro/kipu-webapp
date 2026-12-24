@@ -11,8 +11,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Home, LayoutGrid, Plus, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, FileText, Home, LayoutGrid, Plus, Users, type LucideIcon } from "lucide-react";
 import { tienePermiso } from "@/components/dashboard/DashboardNav";
+import { esModoContador } from "@/lib/modoContador";
 import { rutaFueraDelPlan } from "@/lib/plataforma";
 import { vibrar } from "@/lib/nativo";
 import { useAuthStore } from "@/store/auth.store";
@@ -69,9 +70,13 @@ export default function BarraPestanas() {
   const verClientes  = tienePermiso(empresa, "clientes");
   const verProductos = tienePermiso(empresa, "productos");
   const puedeEmitir  = tienePermiso(empresa, "emitir");
+  // Modo contador (lib/modoContador.ts): Reportes · Documentos; sin Inicio ni Más
+  const modoContador = esModoContador(empresa);
 
   const izquierda: Pestana[] = [
-    { id: "inicio", href: "/dashboard", etiqueta: "Inicio", icono: Home, activa: r => r === "/dashboard" },
+    modoContador
+      ? { id: "reportes", href: "/reportes", etiqueta: "Reportes", icono: BarChart3, activa: r => r.startsWith("/reportes") }
+      : { id: "inicio", href: "/dashboard", etiqueta: "Inicio", icono: Home, activa: r => r === "/dashboard" },
   ];
   if (verEmitidos || verRecibidos) izquierda.push({
     id: "documentos", href: verEmitidos ? "/documentos" : "/documentos/recibidos",
@@ -82,7 +87,7 @@ export default function BarraPestanas() {
     id: "personas", href: verClientes ? "/personas" : "/productos",
     etiqueta: "Personas", icono: Users, activa: esPersonas,
   });
-  derecha.push({
+  if (!modoContador) derecha.push({
     id: "mas", href: "/mas", etiqueta: "Más", icono: LayoutGrid,
     // Todo lo que no es de otra pestaña (Cuentas, Reportes, Configuración…) vive en Más
     activa: r => r !== "/dashboard" && !esDocumentos(r) && !esPersonas(r),

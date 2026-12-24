@@ -100,7 +100,9 @@ export const useAuthStore = create<AuthState>()(
         email:      state.email,
         profile_id: state.profile_id,
         role:       state.role,
-        empresa:    state.empresa,
+        // La empresa de un cliente en modo contador es solo de su pestaña (lib/modoContador.ts):
+        // no se guarda, así ninguna otra pestaña arranca en ella
+        empresa:    state.empresa?.rol === "contador_kipu" ? null : state.empresa,
         empresas:   state.empresas,
         // listo NO se persiste — siempre arranca en false
       }),

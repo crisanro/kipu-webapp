@@ -4,8 +4,10 @@ import { useConfirmar } from "@/components/ui/Confirmar";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Copy, FileText, KeyRound, Loader2, MessageCircle, Send, Upload } from "lucide-react";
+import { ArrowLeft, Copy, ExternalLink, FileText, KeyRound, Loader2, MessageCircle, Send, Upload } from "lucide-react";
 import api from "@/lib/api";
+import { entrarModoContador, type ClienteParaAbrir } from "@/lib/modoContador";
+import { useAuthStore } from "@/store/auth.store";
 import { caja, campo, Etiqueta, fecha, nombreMes, ResumenHasta, Vence, type CompraMes, type Limites, type Yo } from "../_comun";
 import { detalleError } from "@/lib/errores";
 import { enlaceWhatsAppA } from "@/lib/soporte";
@@ -19,7 +21,7 @@ interface Gestion {
   numero_formulario: string | null; tiene_comprobante: boolean; presentado_at: string | null; contador: string | null;
 }
 interface Detalle {
-  emisor: { id: number; ruc: string; razon_social: string; nombre_comercial: string | null; periodo_iva: string; regimen: string | null; direccion: string };
+  emisor: ClienteParaAbrir & { regimen: string | null; direccion: string };
   contacto: { nombre: string | null; email: string | null; whatsapp: string | null } | null;
   suscripcion: { estado: string; cancela: boolean; pagado_hasta: string | null };
   clave_guardada_at: string | null;
@@ -393,7 +395,17 @@ export default function ClienteAlDiaPage() {
 
       {/* Cliente */}
       <div className="rounded-xl p-5 space-y-2" style={caja}>
-        <h1 className="text-lg font-bold text-texto">{d.emisor.razon_social}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h1 className="text-lg font-bold text-texto">{d.emisor.razon_social}</h1>
+          {/* Modo contador (lib/modoContador.ts): sus declaraciones, emitidos y compras en esta pestaña */}
+          <button
+            type="button"
+            onClick={() => entrarModoContador(d.emisor, useAuthStore.getState().empresa?.id ?? null)}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white bg-boton"
+          >
+            <ExternalLink size={14} aria-hidden /> Abrir su empresa
+          </button>
+        </div>
         <p className="text-sm text-tenue">
           RUC {d.emisor.ruc} · IVA {d.emisor.periodo_iva === "SEMESTRAL" ? "semestral" : "mensual"}
           {d.emisor.regimen && ` · ${d.emisor.regimen}`}

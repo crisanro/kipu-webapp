@@ -21,6 +21,8 @@ import TirarParaRefrescar       from "@/components/ui/TirarParaRefrescar";
 import Seccion                  from "@/components/ui/Seccion";
 import { Building2, CreditCard, Info } from "lucide-react";
 import { dosDecimales }         from "@/lib/dinero";
+import { useAuthStore }         from "@/store/auth.store";
+import { esModoContador }       from "@/lib/modoContador";
 
 // Re-export: DetalleFactura, DetalleNC, DetalleNDB y DetalleRET siguen
 // importando tipos y helpers desde "./DetalleShared" sin cambios.
@@ -37,6 +39,8 @@ interface Props {
 export default function DetalleShared({ factura, onRecargar, children, enPanel = false }: Props) {
   const consumidorFinal = esConsumidorFinal(factura.datos);
   const recargar = () => { void onRecargar(); };
+  // Modo contador (lib/modoContador.ts): ve el comprobante, no cobra ni anula
+  const modoContador = esModoContador(useAuthStore((s) => s.empresa));
 
   // La leyenda de consumidor final ya explica por qué no se puede anular, así
   // que el panel no se repite en ese caso.
@@ -44,14 +48,15 @@ export default function DetalleShared({ factura, onRecargar, children, enPanel =
     !!factura.anulacion &&
     !factura.es_sandbox &&
     factura.estado_sri === "AUTORIZADO" &&
-    !(consumidorFinal && !factura.anulacion.puede_anular);
+    !(consumidorFinal && !factura.anulacion.puede_anular) &&
+    !modoContador;
 
   return (
     <TirarParaRefrescar alRefrescar={onRecargar}>
       <div className={enPanel ? "space-y-4 p-4" : "mx-auto max-w-3xl space-y-4 p-4 md:p-6"}>
         <EstadoDocumento factura={factura} onRecargar={recargar} consumidorFinal={consumidorFinal} enPanel={enPanel} />
         <ErroresSRI mensajesSri={factura.mensajes_sri} />
-        <SeccionCobro factura={factura} onRecargar={recargar} />
+        {!modoContador && <SeccionCobro factura={factura} onRecargar={recargar} />}
         {/* La key reinicia el panel cuando cambia el estado (no quedan mensajes viejos) */}
         {mostrarAnulacion && (
           <PanelAnulacion key={`${factura.estado_sri}-${factura.anulacion?.estado ?? ""}`}

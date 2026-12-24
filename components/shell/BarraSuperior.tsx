@@ -15,6 +15,7 @@ import { EVENTO_PALETA } from "@/components/shell/PaletaComandos";
 import BotonIcono from "@/components/ui/BotonIcono";
 import { cn } from "@/components/ui/cn";
 import { useAuthStore } from "@/store/auth.store";
+import { esModoContador } from "@/lib/modoContador";
 
 /** Eventos que atiende app/(dashboard)/layout.tsx (los usa también la pantalla Más). */
 export const EVENTO_SELECTOR_EMPRESA = "kipu:abrir-selector-empresa";
@@ -116,6 +117,8 @@ export default function BarraSuperior({ noLeidas, sandbox, onAbrirNotificaciones
   };
 
   const nombreEmpresa = empresa?.nombre_comercial || empresa?.razon_social || "Kipu";
+  // Modo contador (lib/modoContador.ts): sin buscar ni notificaciones (son del dueño)
+  const modoContador = esModoContador(empresa);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-borde bg-superficie px-2 lg:hidden">
@@ -145,12 +148,12 @@ export default function BarraSuperior({ noLeidas, sandbox, onAbrirNotificaciones
             <FlaskConical size={12} aria-hidden /> Sandbox
           </span>
         )}
-        <BotonIcono
+        {!modoContador && <BotonIcono
           etiqueta="Buscar"
           icono={<Search size={21} />}
           onClick={() => window.dispatchEvent(new Event(EVENTO_PALETA))}
-        />
-        <div className="relative">
+        />}
+        {!modoContador && <div className="relative">
           <BotonIcono
             etiqueta={noLeidas > 0 ? `Notificaciones (${noLeidas} sin leer)` : "Notificaciones"}
             icono={<Bell size={21} />}
@@ -161,7 +164,7 @@ export default function BarraSuperior({ noLeidas, sandbox, onAbrirNotificaciones
               {noLeidas > 9 ? "9+" : noLeidas}
             </span>
           )}
-        </div>
+        </div>}
       </div>
     </header>
   );
