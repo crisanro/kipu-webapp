@@ -38,7 +38,11 @@ export function conFundador(normal: PreciosPlan | null | undefined,
   };
 }
 
-/** "Precio de fundador: quedan N de 20 cupos · después $29,99 al mes" (nada si en ese periodo no hay). */
+// Con muchos cupos libres, "quedan 25 de 25" parece que nadie compró: se dice
+// "para los primeros 25"; desde CUPOS_A_LA_VISTA o menos, cuántos quedan.
+const CUPOS_A_LA_VISTA = 10;
+
+/** "Precio de fundador para los primeros 25 clientes" o "…: quedan solo 3 cupos", y el precio después (nada si en ese periodo no hay). */
 export function AvisoFundador({ fundador, normal, periodo, className = "" }: {
   fundador: OfertaFundador | null | undefined;
   normal:   PreciosPlan | null | undefined;
@@ -50,7 +54,11 @@ export function AvisoFundador({ fundador, normal, periodo, className = "" }: {
   const despues = normal?.[periodo]?.total ?? null;
   return (
     <p className={`text-xs font-semibold text-acento ${className}`}>
-      Precio de fundador: quedan {fundador.quedan} de {fundador.cupos} cupos
+      {fundador.quedan > CUPOS_A_LA_VISTA
+        ? `Precio de fundador para los primeros ${fundador.cupos} clientes`
+        : fundador.quedan === 1
+          ? "Precio de fundador: queda solo 1 cupo"
+          : `Precio de fundador: quedan solo ${fundador.quedan} cupos`}
       {despues !== null && despues > suyo.total
         && ` · después ${dolares(despues)} ${periodo === "ANUAL" ? "al año" : "al mes"}`}
       . Lo mantienes mientras sigas suscrito.
