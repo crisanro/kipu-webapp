@@ -7,6 +7,7 @@ import { API_BASE_URL } from "./config";
 import { avisarAlRecargar } from "@/components/ui/Avisos";
 import { neutralizarRespuesta } from "./plataforma";
 import { SESSION_EMPRESA_KEY } from "./cuenta";
+import { esModoContador, llamadaDelContador, NO_EN_MODO_CONTADOR, salirModoContador } from "./modoContador";
 
 const api = axios.create({
   baseURL:         API_BASE_URL,
@@ -31,6 +32,22 @@ api.interceptors.request.use(async (config) => {
 
   // Emisor activo — para que el backend sepa qué empresa usar
   const empresa = useAuthStore.getState().empresa;
+
+  // Modo contador (lib/modoContador.ts): a la empresa del cliente solo va lo que el
+  // backend le permite; lo demás ni sale (las pantallas lo toman como un error más
+  // y no un "ya no tienes acceso" que te saque de la empresa). Nunca en sandbox.
+  if (esModoContador(empresa)) {
+    const destino = llamadaDelContador(config.method, config.url);
+    if (destino === "no") {
+      return Promise.reject(Object.assign(new Error(NO_EN_MODO_CONTADOR), {
+        config,
+        response: { status: 403, data: { detail: NO_EN_MODO_CONTADOR }, headers: {}, config },
+      }));
+    }
+    if (destino === "cliente") config.headers["X-Emisor-ID"] = String(empresa!.id);
+    return config;
+  }
+
   if (empresa?.id) {
     config.headers["X-Emisor-ID"] = String(empresa.id);
   }
@@ -74,6 +91,12 @@ api.interceptors.response.use(
         error.response.data?.detail === SIN_ACCESO_EMPRESA &&
         typeof window !== "undefined" && !redirigiendo) {
       redirigiendo = true;
+      // En modo contador: ya no atiende a este cliente (lo reasignaron o el cliente
+      // dejó Al Día). Vuelve a su empresa y al panel del equipo.
+      if (esModoContador(useAuthStore.getState().empresa)) {
+        salirModoContador(avisarAlRecargar, "Ya no atiendes a este cliente. Volviste al panel del equipo.");
+        return Promise.reject(error);
+      }
       try { sessionStorage.removeItem(SESSION_EMPRESA_KEY); } catch {}
       // Se muestra al cargar de nuevo (un alert() bloquea la pantalla y en la app sale como diálogo del sistema)
       avisarAlRecargar("Ya no tienes acceso a esta empresa. Te llevamos a otra de tus empresas.");

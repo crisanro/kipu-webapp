@@ -10,6 +10,7 @@ import { SWRProvider } from "@/lib/swrConfig";
 import api, { APP_CHECK_FALLIDO } from "@/lib/api";
 import { aEmpresa } from "@/lib/empresa";
 import { SESSION_EMPRESA_KEY } from "@/lib/cuenta";
+import { empresaModoContador, olvidarModoContador } from "@/lib/modoContador";
 import { olvidarDispositivoLocal } from "@/lib/notifications";
 import { guardarVolver } from "@/lib/volver";
 import { ProveedorAvisos } from "@/components/ui/Avisos";
@@ -152,7 +153,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           data.empresas.find((e: any) => e.id === data.defaultId) ||
           data.empresas[0];
 
-        setEmpresa(aEmpresa(empresaActual));
+        // Modo contador abierto en esta pestaña (lib/modoContador.ts): sigue en la
+        // empresa del cliente. La extensión se queda con la empresa propia.
+        const delCliente = data.equipoAlDia ? empresaModoContador() : null;
+        if (!data.equipoAlDia) olvidarModoContador();
+        setEmpresa(delCliente ?? aEmpresa(empresaActual));
 
         guardarParaExtension("emisor", String(empresaActual.id));
         guardarParaExtension("ruc",    empresaActual.ruc);
