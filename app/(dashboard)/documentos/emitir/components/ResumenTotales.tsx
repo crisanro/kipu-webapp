@@ -28,9 +28,9 @@ interface Props {
   error:             string;
   suscripcionActiva: boolean;
   balanceApi:        number;
-  emisionGratis?:    boolean;  // plan gratis: emite sin plan ni créditos, 25 facturas al mes
+  emisionGratis?:    boolean;  // plan gratis: emite sin plan ni créditos, 15 facturas al mes
   usoJusto?:         boolean;  // el error es por el plan gratis agotado: mostrar cómo seguir
-  /** Notas de crédito: no cuentan en las 25 del plan gratis. */
+  /** Notas de crédito: no cuentan en las 15 del plan gratis. */
   noCuentaGratis?:   boolean;
   onEmitir:          () => void;
   serie?:            string;   // "002-001": desde dónde sale, a la vista justo antes de emitir
