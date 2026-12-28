@@ -14,6 +14,7 @@ import { detalleError } from "@/lib/errores";
 import { dosDecimales, r2 } from "@/lib/dinero";
 import { opcionesIva } from "@/lib/iva";
 import { Girando } from "@/components/ui/Esqueleto";
+import { refrescarCupoCompras } from "@/components/uso-justo/CupoCompras";
 
 interface LineaRetencion {
   tipo:            string; // "1"=Renta "2"=IVA "6"=ISD
@@ -220,7 +221,10 @@ export default function TabFisico({ suscripcionActiva, onDone }: Props) {
       onDone();
     } catch (err: any) {
       setError(detalleError(err, "Error al guardar."));
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+      refrescarCupoCompras();   // la que entró cuenta; si fue el tope, el aviso se pone rojo
+    }
   };
 
   return (

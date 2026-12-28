@@ -5,6 +5,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { AlertTriangle, FileText, FileImage, Download } from "lucide-react";
 import { AvisoFuncionPro } from "@/components/EjemploPro";
+import CupoCompras, { useCupoCompras } from "@/components/uso-justo/CupoCompras";
 
 import TabXML              from "./_components/TabXML";
 import TabFisico           from "./_components/TabFisico";
@@ -28,6 +29,9 @@ export default function NuevaRecibidaPage() {
 
   // Registrar compras: Plan Pro, o todos con el plan gratis encendido
   const suscripcionActiva = !!(empresa?.suscripcion_activa || empresa?.emision_gratis);
+  // Plan gratis con el tope de compras alcanzado: solo el aviso, sin formularios
+  const cupo    = useCupoCompras();
+  const sinCupo = !!cupo && cupo.quedan <= 0;
 
   // ── Done XML ────────────────────────────────────────────────────────────────
   if (tab === "xml" && doneXML) {
@@ -97,6 +101,10 @@ export default function NuevaRecibidaPage() {
         />
       )}
 
+      {/* Tope de compras del plan gratis */}
+      {suscripcionActiva && <CupoCompras variante="registrar" />}
+
+      {!sinCupo && (<>
       {/* Tabs */}
       <div
         className="flex gap-2 rounded-xl p-1 bg-superficie border border-borde"
@@ -191,6 +199,7 @@ export default function NuevaRecibidaPage() {
           onDone  = {() => setDoneSRI(true)}
         />
       )}
+      </>)}
 
       {/* Link historial */}
       <div className="flex justify-end">
