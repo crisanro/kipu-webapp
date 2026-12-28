@@ -1,6 +1,6 @@
 "use client";
 
-// El comprobante salió, pero la empresa ya usó sus 25 facturas gratis del mes y
+// El comprobante salió, pero la empresa ya usó sus 15 facturas gratis del mes y
 // está en las de cortesía. El mensaje viene del backend ("Te quedan N de
 // cortesía…"; en la app, sin la frase de Kipu Pro: lib/plataforma.ts). Aquí se
 // agrega la fecha en que se renuevan y, solo en la web, el botón de Kipu Pro.

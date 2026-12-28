@@ -1,6 +1,6 @@
 "use client";
 
-// Se acabaron las facturas gratis del mes (25 + 5 de cortesía): cómo seguir
+// Se acabaron las facturas gratis del mes (15 + 3 de cortesía): cómo seguir
 // (nunca en silencio). Emitir por el panel nunca gasta créditos, así que las
 // salidas son esperar al día 1 o Kipu Pro. En la app de las tiendas queda solo
 // la fecha en que se renuevan (sin invitar a comprar: SoloWeb).

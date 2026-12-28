@@ -426,7 +426,7 @@ export default function PlanesPage() {
                     </p>
                     <p className="text-xs text-sutil">
                       {planGratis
-                        ? `25 facturas gratis cada mes. Con Kipu Pro, por ${textoPrecio}, emites sin límite y tienes el formulario 104 completo con sus alertas; con Kipu Al Día, el equipo de Kipu presenta tus declaraciones.`
+                        ? `15 facturas gratis cada mes. Con Kipu Pro, por ${textoPrecio}, emites sin límite y tienes el formulario 104 completo con sus alertas; con Kipu Al Día, el equipo de Kipu presenta tus declaraciones.`
                         : balance > 0
                         ? `Tienes ${balance} crédito${balance !== 1 ? "s" : ""} para emitir comprobantes. Con Plan Pro, por ${textoPrecio}, emites sin límite y llevas tus compras, declaraciones y cuentas; con Kipu Al Día, el equipo de Kipu las lleva por ti.`
                         : `Sin créditos disponibles. Con Plan Pro, por ${textoPrecio}, emites sin límite y llevas tus compras, declaraciones y cuentas; con Kipu Al Día, el equipo de Kipu las lleva por ti.`

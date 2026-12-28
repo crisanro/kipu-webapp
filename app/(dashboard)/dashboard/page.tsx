@@ -142,7 +142,7 @@ export default function DashboardPage() {
           <Sparkles size={16} className="shrink-0 mt-0.5 text-acento" />
           <div>
             <p className="text-sm font-semibold text-texto">
-              Estás en el plan gratis: 25 facturas cada mes sin pagar
+              Estás en el plan gratis: 15 facturas cada mes sin pagar
             </p>
             <p className="text-xs mt-0.5 text-sutil">
               Emites tus facturas desde el panel sin costo y cargas tus compras. Cuando quieras más:

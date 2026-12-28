@@ -49,7 +49,7 @@ export const SISTEMA_AL_DIA = [
 
 /** Plan gratis (solo con el interruptor EMISION_GRATIS encendido). */
 export const GRATIS_INCLUYE = [
-  "25 facturas gratis cada mes (se renuevan el día 1)",
+  "15 facturas gratis cada mes (se renuevan el día 1)",
   "Importa hasta 50 compras al mes con tu firma electrónica y mira el IVA a pagar de cada mes",
 ];
 export const GRATIS_NO_INCLUYE = [

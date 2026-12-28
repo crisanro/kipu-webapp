@@ -189,10 +189,10 @@ const TODOS: ArticuloAyuda[] = [
   },
   {
     slug:      "uso-justo",
-    titulo:    "Tus 25 facturas gratis cada mes",
-    resumen:   "Qué cuenta, cuántas te quedan, cuándo se renuevan y qué pasa si llegas a las 25.",
+    titulo:    "Tus 15 facturas gratis cada mes",
+    resumen:   "Qué cuenta, cuántas te quedan, cuándo se renuevan y qué pasa si llegas a las 15.",
     categoria: "cuenta-y-planes",
-    palabras:  ["límite", "gratis", "cuántas facturas", "25", "uso justo", "cortesía", "renuevan", "muy rápido", "por minuto"],
+    palabras:  ["límite", "gratis", "cuántas facturas", "15", "uso justo", "cortesía", "renuevan", "muy rápido", "por minuto"],
   },
   {
     slug:      "como-invitar-usuarios",

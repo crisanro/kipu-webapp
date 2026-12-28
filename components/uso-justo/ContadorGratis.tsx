@@ -1,6 +1,6 @@
 "use client";
 
-// Contador del plan gratis: 25 facturas al mes (se renuevan el día 1) y 5 de
+// Contador del plan gratis: 15 facturas al mes (se renuevan el día 1) y 3 de
 // cortesía. Las notas de crédito no cuentan. Lo da GET /api/v1/app/uso-justo.
 //
 //   <ContadorGratis variante="formulario" />  línea arriba del botón Emitir
@@ -20,13 +20,13 @@ import SoloWeb from "@/components/SoloWeb";
 export interface FacturasGratis {
   plan_pro:         boolean;
   emision_gratis:   boolean;
-  limite_mes:       number;   // 25
-  colchon:          number;   // 5 de cortesía
+  limite_mes:       number;   // 15
+  colchon:          number;   // 3 de cortesía
   usados_mes:       number;
-  gratis_restantes: number;   // de las 25
+  gratis_restantes: number;   // de las 15
   en_colchon:       boolean;
   restantes_mes:    number;   // incluye la cortesía
-  aviso_en:         number;   // 20: desde aquí, en ámbar
+  aviso_en:         number;   // 12: desde aquí, en ámbar
   reinicia:         string;   // "2027-01-01"
   reinicia_texto:   string;   // "1 de enero"
 }
@@ -52,7 +52,7 @@ export function refrescarFacturasGratis(): void {
 
 export type Etapa = "normal" | "aviso" | "cortesia" | "agotado";
 
-/** normal (verde) · aviso desde la 20 y cortesía (ámbar) · agotado (rojo). */
+/** normal (verde) · aviso desde la 12 y cortesía (ámbar) · agotado (rojo). */
 export function etapa(d: FacturasGratis): Etapa {
   if (d.usados_mes >= d.limite_mes + d.colchon) return "agotado";
   if (d.en_colchon) return "cortesia";
@@ -98,7 +98,7 @@ export default function ContadorGratis({ variante }: { variante: "formulario" | 
   const d = useFacturasGratis();
   if (!d) {
     // Mientras carga (o si falló), en el formulario queda la línea de siempre
-    return variante === "formulario" ? <>Plan gratis · 25 facturas cada mes</> : null;
+    return variante === "formulario" ? <>Plan gratis · 15 facturas cada mes</> : null;
   }
   const e = etapa(d);
 

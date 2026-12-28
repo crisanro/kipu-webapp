@@ -1,6 +1,6 @@
 "use client";
 
-// Tus facturas gratis: 25 al mes (se renuevan el día 1) y 5 de cortesía.
+// Tus facturas gratis: 15 al mes (se renuevan el día 1) y 3 de cortesía.
 // Dirección fija para enlazar desde otros productos (Wappti):
 //   https://app.kipu.ec/uso-justo?ruc=<RUC>
 // Con ?ruc= se abre esa empresa si el usuario pertenece a ella (si tiene varias);
