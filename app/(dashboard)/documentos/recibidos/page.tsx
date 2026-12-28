@@ -10,6 +10,7 @@ import SinAcceso from "@/components/SinAcceso";
 import { useAuthStore } from "@/store/auth.store";
 import { demoRecibidos, resumenRecibidos } from "@/lib/demos";
 import { BannerEjemplo, EtiquetaEjemplo } from "@/components/EjemploPro";
+import CupoCompras from "@/components/uso-justo/CupoCompras";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import {
   Plus, FileText, Search,
@@ -404,6 +405,9 @@ export default function FacturasRecibidasPage() {
                          girando={lista.actualizando} />
         <Boton onClick={irARegistrar} icono={<Plus size={16} />} className="hidden lg:inline-flex">Registrar</Boton>
       </div>
+
+      {/* Plan gratis: cuando quedan pocas compras o ya no quedan */}
+      {!esDemo && <CupoCompras variante="lista" />}
 
       <Entrada
         teclado="buscar"

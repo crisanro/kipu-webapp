@@ -7,6 +7,7 @@ import {
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
 import { Girando } from "@/components/ui/Esqueleto";
+import { refrescarCupoCompras } from "@/components/uso-justo/CupoCompras";
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 export interface ItemDetalle {
@@ -138,7 +139,10 @@ export default function ReviewXML({ parsed, xmlFile, onBack, onDone, suscripcion
       onDone();
     } catch (err: any) {
       setError(detalleError(err, "Error al guardar."));
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+      refrescarCupoCompras();   // la que entró cuenta; si fue el tope, el aviso se pone rojo
+    }
   };
 
   const totalDeducible = items.filter(i => i.deducible_renta).reduce((s, i) => s + i.subtotal, 0);
