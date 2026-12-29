@@ -5,6 +5,7 @@ import { auth, getFirebaseMessaging } from "./firebase";
 import api from "./api";
 import { useAuthStore } from "@/store/auth.store";
 import { rutaInterna } from "./rutas";
+import { olvidarBorradores, olvidarDatosDeSesion } from "./cuenta";
 import { ES_APP_NATIVA } from "./plataforma";
 
 // En la app de las tiendas no hay service worker: el push lo maneja Firebase
@@ -152,6 +153,8 @@ export async function cerrarSesion({ darDeBaja = true }: { darDeBaja?: boolean }
   } finally {
     try { await signOut(auth); } catch {}
     useAuthStore.getState().logout();
+    olvidarDatosDeSesion();
+    olvidarBorradores();
   }
 }
 

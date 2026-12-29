@@ -9,7 +9,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { SWRProvider } from "@/lib/swrConfig";
 import api, { APP_CHECK_FALLIDO } from "@/lib/api";
 import { aEmpresa } from "@/lib/empresa";
-import { SESSION_EMPRESA_KEY } from "@/lib/cuenta";
+import { SESSION_EMPRESA_KEY, olvidarDatosDeSesion } from "@/lib/cuenta";
 import { empresaModoContador, olvidarModoContador } from "@/lib/modoContador";
 import { olvidarDispositivoLocal } from "@/lib/notifications";
 import { guardarVolver } from "@/lib/volver";
@@ -45,7 +45,7 @@ const LS_KEYS = ["kipu-ext-token", "kipu-ext-emisor", "kipu-ext-ruc", "kipu-ext-
 
 function limpiarStorage() {
   LS_KEYS.forEach((k) => localStorage.removeItem(k));
-  sessionStorage.removeItem(SESSION_EMPRESA_KEY);
+  olvidarDatosDeSesion();
 }
 
 // El importador del SRI (extensión) usa el token que la web le deja en el navegador

@@ -18,6 +18,7 @@ import { createPortal } from "react-dom";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useEsCliente } from "./Hoja";
 import { cn } from "./cn";
+import { AVISO_PENDIENTE } from "@/lib/cuenta";
 
 type TipoAviso = "exito" | "error" | "info";
 
@@ -45,7 +46,7 @@ const Contexto = createContext<ApiAvisos | null>(null);
 // ── Aviso que sobrevive a una recarga ────────────────────────────────────────
 // Para código fuera de React que recarga la página (p. ej. lib/api.ts al perder
 // el acceso a la empresa): se guarda y el proveedor lo muestra al volver a cargar.
-const CLAVE_PENDIENTE = "kipu:aviso-pendiente";
+const CLAVE_PENDIENTE = AVISO_PENDIENTE;
 
 export function avisarAlRecargar(mensaje: string, tipo: TipoAviso = "info") {
   try { sessionStorage.setItem(CLAVE_PENDIENTE, JSON.stringify({ mensaje, tipo })); } catch {}
