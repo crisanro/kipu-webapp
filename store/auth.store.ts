@@ -45,7 +45,6 @@ interface AuthState {
   setEmpresa:   (empresa: Empresa) => void;
   setEmpresas:  (empresas: Empresa[]) => void;
   setListo:     (v: boolean) => void;
-  addEmpresa:   (empresa: Empresa) => void;
   updateEmpresa:(empresa: Empresa) => void;
   logout:       () => void;
 }
@@ -68,12 +67,6 @@ export const useAuthStore = create<AuthState>()(
       setEmpresa:  (empresa)  => set({ empresa }),
       setEmpresas: (empresas) => set({ empresas }),
       setListo:    (listo)    => set({ listo }),
-
-      addEmpresa: (empresa) =>
-        set((state) => ({
-          empresas: [...state.empresas, empresa],
-          empresa,
-        })),
 
       updateEmpresa: (empresa) =>
         set((state) => ({
