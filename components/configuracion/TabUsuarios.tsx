@@ -19,6 +19,10 @@ interface Props {
   empresaId: number;
 }
 
+interface Invitacion {
+  email: string; rol: string; enviada: string;
+}
+
 const PERMISOS_LABELS: Record<string, string> = {
   emitir:                "Emitir comprobantes",
   descargar:             "Descargar PDF/XML",
@@ -57,6 +61,8 @@ export default function TabUsuarios({ empresaId }: Props) {
   const confirmar = useConfirmar();
   const avisos    = useAvisos();
   const [usuarios,          setUsuarios]          = useState<any[]>([]);
+  const [invitaciones,      setInvitaciones]      = useState<Invitacion[]>([]);
+  const [cancelando,        setCancelando]        = useState<string | null>(null);
   const [cargado,           setCargado]           = useState(false);
   const [invEmail,          setInvEmail]          = useState("");
   const [invRol,            setInvRol]            = useState("emisor");
@@ -77,6 +83,7 @@ export default function TabUsuarios({ empresaId }: Props) {
     try {
       const r = await api.get(`/api/v1/app/usuarios/empresas/${empresaId}/usuarios`);
       setUsuarios(r.data.data ?? []);
+      setInvitaciones(r.data.invitaciones ?? []);
     } catch (e) {
       console.error(e);
     } finally {
@@ -132,6 +139,26 @@ export default function TabUsuarios({ empresaId }: Props) {
       avisos.error(detalleError(err, "No se pudo remover al usuario."));
     } finally {
       setRemoviendo(null);
+    }
+  };
+
+  const cancelarInvitacion = async (email: string) => {
+    if (!(await confirmar({
+      titulo: `¿Cancelar la invitación a ${email}?`,
+      mensaje: "El enlace que recibió ya no le servirá para entrar.",
+      textoConfirmar: "Cancelar invitación", textoCancelar: "Volver", peligro: true,
+    }))) return;
+    setCancelando(email);
+    try {
+      await api.post(`/api/v1/app/usuarios/empresas/${empresaId}/invitaciones/cancelar`, { email });
+      setInvitaciones(prev => prev.filter(i => i.email !== email));
+      setInvMsg("");
+      setInvError("");
+    } catch (err: unknown) {
+      avisos.error(detalleError(err, "No se pudo cancelar la invitación."));
+      await cargar();
+    } finally {
+      setCancelando(null);
     }
   };
 
@@ -274,6 +301,32 @@ export default function TabUsuarios({ empresaId }: Props) {
           El usuario recibirá un email con instrucciones para acceder.
         </p>
       </div>
+
+      {/* Invitaciones sin aceptar: ocupan cupo hasta que se aceptan, se cancelan o vencen */}
+      {invitaciones.length > 0 && (
+        <div className="rounded-xl overflow-hidden bg-superficie border border-borde">
+          <div className="px-5 py-3">
+            <h2 className="text-sm font-semibold text-texto">Invitaciones pendientes</h2>
+            <p className="text-xs mt-0.5 text-sutil">Cuentan dentro de los 5 usuarios de la empresa y vencen a los 30 días.</p>
+          </div>
+          {invitaciones.map(i => (
+            <div key={i.email} className="flex items-center gap-3 px-5 py-3 border-t border-borde">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm truncate text-texto">{i.email}</p>
+                <p className="text-xs capitalize text-sutil">{i.rol}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => cancelarInvitacion(i.email)}
+                disabled={cancelando === i.email}
+                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg shrink-0 disabled:opacity-40 border border-borde text-tenue enabled:hover:text-peligro"
+              >
+                {cancelando === i.email ? <Girando tamano="w-3 h-3" /> : <X size={12} />} Cancelar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Lista usuarios */}
       <div
