@@ -11,6 +11,7 @@ import Link from "next/link";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
 import { rutaFueraDelPlan } from "@/lib/plataforma";
+import { esModoContador } from "@/lib/modoContador";
 import { aplicaALaEmpresa, bloqueadoPorPlan } from "@/components/dashboard/DashboardNav";
 import { useLista } from "@/lib/useLista";
 import { ESTADOS_PAGO, tipoComprobante } from "@/lib/estados";
@@ -237,6 +238,7 @@ interface DocConArchivo {
 function useArchivoOriginal(doc: DocConArchivo | undefined): { accion: Accion | null; descargando: boolean } {
   const [descargando, setDescargando] = useState(false);
   const avisos = useAvisos();
+  const modoContador = esModoContador(useAuthStore((s) => s.empresa));
   const ext   = String(doc?.xml_path ?? "").split(".").pop()?.toLowerCase() ?? "";
   const texto = ARCHIVO_ORIGINAL[ext];
   if (!doc || !texto) return { accion: null, descargando };
@@ -259,7 +261,8 @@ function useArchivoOriginal(doc: DocConArchivo | undefined): { accion: Accion | 
   };
 
   return {
-    accion: { etiqueta: texto, descripcion: "El archivo con el que se registró", icono: Download, onClick: () => void descargar() },
+    accion: { etiqueta: texto, descripcion: modoContador && ext === "xml"
+      ? "Sin datos de contacto ni firma: para revisar, no vale ante el SRI" : "El archivo con el que se registró", icono: Download, onClick: () => void descargar() },
     descargando,
   };
 }
