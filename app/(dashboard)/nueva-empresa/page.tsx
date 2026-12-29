@@ -8,30 +8,29 @@ import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
 import { ArrowLeft, Building2, CheckCircle2 } from "lucide-react";
-import { aEmpresa } from "@/lib/empresa";
+import { abrirEmpresa } from "@/lib/empresa";
 import FormularioEmpresa from "@/components/auth/FormularioEmpresa";
 import BotonIcono from "@/components/ui/BotonIcono";
 
 export default function NuevaEmpresaPage() {
   const router = useRouter();
-  const { addEmpresa, empresas } = useAuthStore();
+  const empresas = useAuthStore((s) => s.empresas);
   const [success, setSuccess] = useState(false);
 
   const tienePruebas = empresas.some(e => e.ambiente === 1);
 
-  // La empresa tal como la dejó el backend (plan, permisos, saldo); con el id
-  // (recuperada con la firma no lo trae) o, si no aparece, carga completa
+  // Se abre como cualquier otro cambio de empresa: sin eso, al recargar volvía la
+  // anterior y la extensión seguía apuntando a esa. Recuperada con la
+  // firma no trae el id: es la que antes no estaba en la lista
   const creada = async (emisorId: number | null) => {
     const lista = await api.get("/api/v1/app/usuarios/empresas").catch(() => null);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const fila = emisorId != null ? lista?.data?.data?.find((e: any) => e.id === emisorId) : null;
+    const filas: { id: number; ruc: string; razon_social: string }[] = lista?.data?.data ?? [];
+    const nueva = filas.find((e) => emisorId != null ? e.id === emisorId : !empresas.some((x) => x.id === e.id));
     setSuccess(true);
-    if (fila) {
-      addEmpresa(aEmpresa(fila));
-      setTimeout(() => router.replace("/dashboard"), 1500);
-    } else {
-      setTimeout(() => window.location.replace("/dashboard"), 1500);
-    }
+    setTimeout(() => {
+      if (nueva) abrirEmpresa(nueva, "/dashboard", { reemplazar: true });
+      else window.location.replace("/dashboard");
+    }, 1500);
   };
 
   if (success) {
