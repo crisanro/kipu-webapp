@@ -137,7 +137,8 @@ export function llamadaDelContador(metodo: string | undefined, url: string | und
   } catch {
     return "no";
   }
-  if (ruta === "/api/v1/app/usuarios/empresas") return "propia";
+  // Suyas aunque esté en la empresa de un cliente: sus empresas y aceptar los términos
+  if (["/api/v1/app/usuarios/empresas", "/api/v1/app/cuenta/documentos"].includes(ruta)) return "propia";
   if (!ruta.startsWith("/api/v1/app/")) return "propia";
   const m = (metodo ?? "get").toLowerCase();
   return LLAMADAS.some(([lm, re]) => lm === m && re.test(ruta)) ? "cliente" : "no";

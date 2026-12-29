@@ -17,6 +17,7 @@ import { ProveedorAvisos } from "@/components/ui/Avisos";
 import { ProveedorConfirmar } from "@/components/ui/Confirmar";
 import PuenteNativo from "@/components/shell/PuenteNativo";
 import { PantallaActualizar, useVersionApp } from "@/components/shell/AvisoVersion";
+import AceptarDocumentos, { type DocumentoPorAceptar } from "@/components/shell/AceptarDocumentos";
 import { ES_APP_NATIVA, guardarParaExtension } from "@/lib/plataforma";
 import { Girando } from "@/components/ui/Esqueleto";
 
@@ -72,6 +73,8 @@ async function cargarEmpresas(token: string) {
     role:      res.data.role ?? null,
     defaultId: res.data.default_id ?? null,
     equipoAlDia: !!res.data.equipo_al_dia,
+    // Versiones nuevas de los términos y demás documentos, sin aceptar todavía
+    porAceptar: (res.data.documentos_por_aceptar ?? []) as DocumentoPorAceptar[],
   };
 }
 
@@ -87,6 +90,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const pathnameRef = useRef(pathname);
   const [listo, setListoLocal] = useState(false);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [porAceptar, setPorAceptar] = useState<DocumentoPorAceptar[]>([]);
   // App de las tiendas más vieja que la mínima: no se usa hasta actualizarla
   const version = useVersionApp();
 
@@ -105,6 +109,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
     const sinSesion = () => {
       cargadoPara.current = null;
+      setPorAceptar([]);
       limpiarStorage();
       // El store persistido (empresa, empresas, permisos) no debe sobrevivir
       // a la sesión: si expiró sin pasar por "Cerrar sesión", seguía visible
@@ -143,6 +148,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         }
 
         const data = await cargarEmpresas(token);
+        setPorAceptar(data.porAceptar);
 
         if (data.empresas.length === 0) {
           cargadoPara.current = user.uid;
@@ -264,6 +270,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         <Girando tamano="w-8 h-8" color="var(--kipu-accent)" />
       </div>
     );
+  } else if (porAceptar.length > 0 && !esRutaPublica(pathname)) {
+    pantalla = <AceptarDocumentos documentos={porAceptar} alAceptar={() => setPorAceptar([])} />;
   } else {
     pantalla = children;
   }
