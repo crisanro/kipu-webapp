@@ -300,7 +300,10 @@ function ComprasPorMes({ compras, limites }: { compras: CompraMes[]; limites: Li
 }
 
 // ── Asignar contador (superadmin) ─────────────────────────────────────────────
-function Asignar({ emisorId, alCambiar }: { emisorId: number; alCambiar: () => void }) {
+function Asignar({ emisorId, alCambiar, conModoSeguro }: {
+  emisorId: number; alCambiar: () => void;
+  conModoSeguro: ReturnType<typeof useModoSeguro>["conModoSeguro"];
+}) {
   const [contadores, setContadores] = useState<Contador[]>([]);
   const [elegido, setElegido] = useState("");
   const [motivo,  setMotivo]  = useState("");
@@ -317,7 +320,9 @@ function Asignar({ emisorId, alCambiar }: { emisorId: number; alCambiar: () => v
   const asignar = async () => {
     setError("");
     try {
-      await api.post(`/api/v1/admin/al-dia/clientes/${emisorId}/asignar`, { contador_id: elegido, motivo: motivo || null });
+      await conModoSeguro(() => api.post(`/api/v1/admin/al-dia/clientes/${emisorId}/asignar`, {
+        contador_id: elegido, motivo: motivo || null,
+      }));
       setElegido("");
       setMotivo("");
       alCambiar();
@@ -462,7 +467,7 @@ export default function ClienteAlDiaPage() {
         <p className="font-semibold text-sm text-texto">
           Contador: {actual ? actual.contador : <span className="text-alerta">sin asignar</span>}
         </p>
-        {yo?.es_superadmin && <Asignar emisorId={emisorId} alCambiar={recargar} />}
+        {yo?.es_superadmin && <Asignar emisorId={emisorId} alCambiar={recargar} conModoSeguro={conModoSeguro} />}
         {d.asignaciones.length > 0 && (
           <ul className="text-xs space-y-0.5 text-sutil">
             {d.asignaciones.map((a, i) => (

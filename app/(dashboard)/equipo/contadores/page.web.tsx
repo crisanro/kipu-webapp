@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Search, UserPlus, X } from "lucide-react";
 import api from "@/lib/api";
+import { useModoSeguro } from "@/components/admin/ModoSeguro";
 import { caja, campo, fecha } from "../_comun";
 import { detalleError } from "@/lib/errores";
 
@@ -23,6 +24,7 @@ const VACIO = { nombre: "", identificacion: "", telefono: "" };
 
 export default function ContadoresPage() {
   const confirmar = useConfirmar();
+  const { conModoSeguro, hojaModoSeguro } = useModoSeguro();
   const router = useRouter();
   const [lista,    setLista]    = useState<Contador[] | null>(null);
   const [form,     setForm]     = useState(VACIO);
@@ -96,9 +98,9 @@ export default function ContadoresPage() {
     setError("");
     setAviso("");
     try {
-      await api.post("/api/v1/admin/al-dia/contadores", {
+      await conModoSeguro(() => api.post("/api/v1/admin/al-dia/contadores", {
         profile_id: cuenta.id, ...form, telefono: form.telefono || null,
-      });
+      }));
       setAviso(cuenta.es_yo
         ? "Ya eres parte del equipo como contador. Los clientes nuevos también te pueden tocar a ti."
         : `${form.nombre.toUpperCase()} ya es parte del equipo. Asígnale clientes desde cada cliente.`);
@@ -133,6 +135,7 @@ export default function ContadoresPage() {
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
+      {hojaModoSeguro}
       <Link href="/equipo" className="inline-flex items-center gap-1 text-sm text-tenue">
         <ArrowLeft size={14} /> Clientes
       </Link>

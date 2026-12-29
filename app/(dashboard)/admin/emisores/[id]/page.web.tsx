@@ -174,7 +174,7 @@ export default function AdminEmisorDetallePage() {
     setActivando(true);
     setMsgTransf(null);
     try {
-      const res = await api.post("/api/v1/admin/panel/suscripcion/transferencia", {
+      const res = await conModoSeguro(() => api.post("/api/v1/admin/panel/suscripcion/transferencia", {
         emisor_id:       parseInt(id as string),
         monto:           parseFloat(montoTf),
         referencia_pago: tfRef.trim(),
@@ -183,7 +183,7 @@ export default function AdminEmisorDetallePage() {
         notas:           tfNotas.trim() || null,
         periodo:         periodoTf,
         plan:            planTf,
-      });
+      }));
       setMsgTransf({ ok: true, texto: res.data.mensaje });
       setTfRef("");
       setTfBanco("");
