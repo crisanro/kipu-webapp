@@ -3,7 +3,8 @@
 // Modo seguro del panel admin.
 //
 // Las acciones de soporte que dan acceso a cuentas ajenas (enlace de contraseña,
-// cambiar o verificar correos, ver la clave del SRI, dar planes o créditos) piden,
+// cambiar o verificar correos, ver la clave del SRI, dar planes o créditos, dar de
+// alta contadores y asignarles clientes) piden,
 // además de la sesión, un PIN que llega al correo de quien las hace. El backend
 // responde 403 "MODO_SEGURO_REQUERIDO"; esta hoja pide el PIN, abre el modo
 // seguro (15 minutos) y repite la acción sola.
@@ -67,7 +68,7 @@ export function useModoSeguro() {
       abierta={abierta}
       onCerrar={() => cerrar(false)}
       titulo="Modo seguro"
-      descripcion="Esta acción da acceso a la cuenta de un cliente. Confírmala con el código que te enviamos al correo: el modo seguro queda activo 15 minutos."
+      descripcion="Esta acción afecta a cuentas de clientes. Confírmala con el código que te enviamos al correo: el modo seguro queda activo 15 minutos."
     >
       {abierta && (
         <PinInput
