@@ -9,15 +9,17 @@
 //   b.descartar() → lo borra
 //   b.borrar()    → tras emitir con éxito
 //
-// Por empresa y tipo (en este dispositivo), vigentes 7 días. Mientras hay uno
+// Por empresa y tipo (en este dispositivo), vigentes 7 días; se borran al cerrar
+// sesión, pero no si solo venció. Mientras hay uno
 // pendiente sin decidir no se guarda encima: así no se pierde por abrir y salir.
 
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/store/auth.store";
+import { PREFIJO_BORRADOR } from "@/lib/cuenta";
 
-const PREFIJO  = "kipu:borrador:";
+const PREFIJO  = PREFIJO_BORRADOR;
 const VIGENCIA = 7 * 24 * 60 * 60 * 1000;
 const ESPERA   = 600;   // ms sin escribir antes de guardar
 
@@ -44,6 +46,7 @@ export function leerBorrador<T>(tipo: string): Guardado<T> | null {
 }
 
 export function guardarBorrador<T>(tipo: string, datos: T) {
+  if (!useAuthStore.getState().empresa) return;   // ya se cerró la sesión
   try { localStorage.setItem(clave(tipo), JSON.stringify({ datos, guardado: Date.now() })); } catch {}
 }
 

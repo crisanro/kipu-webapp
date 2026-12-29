@@ -8,7 +8,9 @@
 //   - Se guarda en sessionStorage (esta pestaña) y vence a los 30 minutos.
 //   - Se usa una sola vez.
 
-const CLAVE   = "kipu-volver";
+import { VOLVER } from "./cuenta";
+
+const CLAVE   = VOLVER;
 const VENCE_MS = 30 * 60 * 1000;
 const MAX_LARGO = 500;
 // Pantallas de entrada: volver ahí no tiene sentido
