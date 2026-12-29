@@ -7,6 +7,8 @@ import type { Accion } from "@/components/ui/HojaAcciones";
 import { esNativo, guardarYCompartir, compartir, abrirExterno } from "@/lib/nativo";
 import { enlaceWhatsAppA } from "@/lib/soporte";
 import { useCopiar } from "@/lib/useCopiar";
+import { esModoContador } from "@/lib/modoContador";
+import { useAuthStore } from "@/store/auth.store";
 
 // Estados que pueden generar PDF. Los anulados no: el servidor ya no los entrega (410)
 const ESTADOS_CON_PDF = ["AUTORIZADO", "FIRMADO", "RECIBIDA", "EN_REVISION"];
@@ -23,7 +25,8 @@ export type Preparando = "pdf" | "xml" | "compartir" | null;
  * Descargas y compartir del comprobante: PDF (A4 / T80 / T58), XML y enlace para
  * el cliente. Devuelve las acciones para los menús de la tarjeta de arriba
  * (EstadoDocumento): PDF en autorizados y en proceso (provisional), XML solo en
- * autorizados y compartir solo en vigentes.
+ * autorizados y compartir solo en vigentes. En modo contador, ninguna: el PDF y el
+ * XML traen el correo y el teléfono del comprador, y el contador no los ve.
  *
  * Web: el PDF se abre en otra pestaña. App: se guarda y sale la hoja de compartir
  * (abrir, imprimir, guardar en Archivos, WhatsApp…). Ver lib/nativo.ts
@@ -33,6 +36,7 @@ export function useAccionesArchivo(factura: FacturaBase) {
   const [preparando, setPreparando] = useState<Preparando>(null);
   const avisos = useAvisos();
   const { copiar } = useCopiar();
+  const modoContador = esModoContador(useAuthStore((s) => s.empresa));
 
   const xml_url      = urlXml(factura.clave_acceso);
   const consulta_url = urlConsulta(factura.clave_acceso);
@@ -40,9 +44,9 @@ export function useAccionesArchivo(factura: FacturaBase) {
   const textoCliente = `Aquí está tu comprobante electrónico:\n${consulta_url}`;
 
   const esProvisional  = ESTADOS_EN_PROCESO.includes(factura.estado_sri);
-  const puedePdf       = ESTADOS_CON_PDF.includes(factura.estado_sri);
-  const puedeXml       = ESTADOS_CON_XML.includes(factura.estado_sri);
-  const puedeCompartir = ESTADOS_COMPARTIR.includes(factura.estado_sri);
+  const puedePdf       = !modoContador && ESTADOS_CON_PDF.includes(factura.estado_sri);
+  const puedeXml       = !modoContador && ESTADOS_CON_XML.includes(factura.estado_sri);
+  const puedeCompartir = !modoContador && ESTADOS_COMPARTIR.includes(factura.estado_sri);
 
   const conArchivo = async (tipo: Exclude<Preparando, null>, accion: () => Promise<void>) => {
     setPreparando(tipo);
