@@ -78,8 +78,8 @@ export default function TabCobrosEnLinea() {
 
   const abrir = (p: string) => { setEditando(p); setValores({}); setError(""); };
 
-  // Primera conexión: sin PIN (se avisa por correo a los administradores).
-  // Cambiar credenciales: con PIN (los pagos irían a otra cuenta).
+  // Primera pasarela: sin PIN (se avisa por correo a los administradores).
+  // Cambiar credenciales o sumar otra: con PIN (los pagos irían a otra cuenta).
   const conectar = async (proveedor: string, pin?: string) => {
     const res = await api.put("/api/v1/app/cobros-en-linea/config", {
       proveedor, credenciales: valores, ...(pin ? { pin } : {}),
@@ -257,12 +257,12 @@ export default function TabCobrosEnLinea() {
                     )}
                   </Campo>
                 ))}
-                {completos && c ? (
-                  // Cambiar credenciales de una pasarela ya conectada: con PIN
+                {completos && conexiones.length > 0 ? (
+                  // Ya hay una pasarela conectada (esta u otra): con PIN
                   <PinInput
                     tipoAccion="CONFIGURAR_PASARELA"
                     email={email}
-                    label={`cambiar las credenciales de ${op.nombre}`}
+                    label={c ? `cambiar las credenciales de ${op.nombre}` : `conectar ${op.nombre}`}
                     onCancelar={() => setEditando(null)}
                     onConfirmar={pin => conectar(op.proveedor, pin)}
                   />
