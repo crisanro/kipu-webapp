@@ -38,7 +38,7 @@ const ESTADO: Record<string, { texto: string; color: string }> = {
   PENDIENTE_TRANSFERENCIA: { texto: "Por transferir",           color: "var(--kipu-warning)" },
   DEVUELTA:                { texto: "Devuelta a la tarjeta",    color: "var(--kipu-success)" },
   TRANSFERIDA:             { texto: "Transferida",              color: "var(--kipu-success)" },
-  SIN_DEVOLUCION:          { texto: "Sin devolución (< $1)",    color: "var(--kipu-subtle)" },
+  SIN_DEVOLUCION:          { texto: "Sin devolución",    color: "var(--kipu-subtle)" },
   PROCESANDO:              { texto: "Procesando",               color: "var(--kipu-info)" },
 };
 
