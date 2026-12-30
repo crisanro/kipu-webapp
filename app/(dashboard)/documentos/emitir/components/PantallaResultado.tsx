@@ -3,8 +3,10 @@
 // Pantalla después de emitir (FAC, NCR, NDB, LIQ, RET).
 //
 // La emisión es asíncrona: el backend responde FIRMADO, RECIBIDO (en cola para
-// firmar) o SANDBOX, y el worker la lleva al SRI. Esta pantalla consulta el
-// documento unos segundos para mostrar el resultado real:
+// firmar) o SANDBOX, y el worker la lleva al SRI. Esta pantalla NO se queda
+// preguntando (con muchas empresas emitiendo a la vez cargaría el servidor): si el
+// SRI la rechaza o tarda, el backend manda una notificación. "Ver estado" consulta
+// una vez, cuando la persona lo toca:
 //   POR_FIRMAR, FIRMADO, RECIBIDA   en proceso
 //   EN_REVISION                     falla técnica que el sistema resuelve solo
 //   ERROR_FIRMA                     no se pudo firmar; el backend reintenta
@@ -12,10 +14,10 @@
 //   RECHAZADO, ANULADO
 // Los de sandbox también pasan por el SRI (ambiente de pruebas).
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle, Ban, CheckCircle2, Clock, FileText, FlaskConical, Loader2, XCircle,
+  AlertTriangle, Ban, CheckCircle2, Clock, FileText, FlaskConical, RefreshCw, Send, XCircle,
   type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -34,6 +36,8 @@ export interface ResultadoEmision {
   estado?:          string;
   es_sandbox?:      boolean;
   mensaje?:         string;
+  /** El SRI está caído: el comprobante espera en cola y se envía solo. */
+  sri_intermitente?: boolean;
   aviso_uso_justo?: AvisoUsoJusto;
 }
 
@@ -47,22 +51,17 @@ const NOMBRE: Record<TipoEmision, string> = {
 
 const FINALES = new Set(["AUTORIZADO", "DEVUELTA", "RECHAZADO", "ANULADO"]);
 
-const PRIMERA_CONSULTA_MS = 2_000;
-const INTERVALO_MS        = 3_000;
-const ESPERA_MAXIMA_MS    = 60_000;
-
 type Tono = "success" | "info" | "warning" | "danger" | "muted";
 
 interface Vista {
   tono:    Tono;
   icono:   LucideIcon;
-  girar?:  boolean;
   titulo:  string;
   detalle: string;
 }
 
 /** Qué mostrar según el estado del documento (todos los tipos son femeninos). */
-function vistaDe(nombre: string, estado: string, agotado: boolean, mensajeEmision?: string): Vista {
+function vistaDe(nombre: string, estado: string, consultado: boolean, sriCaido?: boolean): Vista {
   switch (estado) {
     case "AUTORIZADO":
       return { tono: "success", icono: CheckCircle2, titulo: `¡${nombre} autorizada!`,
@@ -83,49 +82,49 @@ function vistaDe(nombre: string, estado: string, agotado: boolean, mensajeEmisio
                detalle: "El SRI está tardando en responder. La seguimos verificando automáticamente." };
   }
   // POR_FIRMAR, FIRMADO, RECIBIDA (o RECIBIDO / SANDBOX de la respuesta de emisión)
-  if (agotado) {
-    return { tono: "info", icono: Clock, titulo: `${nombre} emitida`,
-             detalle: "Sigue en proceso en el SRI. Te avisaremos cuando se autorice; también puedes verla en Documentos." };
+  if (sriCaido) {
+    return { tono: "warning", icono: Clock, titulo: `${nombre} emitida`,
+             detalle: "El SRI tiene intermitencias. Ya quedó guardada y se enviará sola cuando responda; no la emitas de nuevo." };
   }
-  return { tono: "info", icono: Loader2, girar: true, titulo: `${nombre} emitida`,
-           detalle: mensajeEmision || "Enviándola al SRI…" };
+  if (consultado) {
+    return { tono: "info", icono: Clock, titulo: `${nombre} emitida`,
+             detalle: "El SRI todavía no la autoriza. Si hay algún problema, te avisamos." };
+  }
+  return { tono: "info", icono: Send, titulo: `${nombre} emitida`,
+           detalle: "La estamos enviando al SRI. Si hay algún problema, te avisamos." };
 }
 
 const color = (t: Tono) => `var(--kipu-${t === "muted" ? "subtle" : t})`;
 const fondo = (t: Tono) => `color-mix(in srgb, ${color(t)} 15%, transparent)`;
 
-/** Consulta el documento hasta que llegue a un estado final o pase la espera máxima. */
+/** Estado del documento; `consultar` lo pide una sola vez. */
 function useEstadoDocumento(id: string | undefined, estadoInicial: string) {
-  const [estado,   setEstado]   = useState(estadoInicial);
-  const [mensajes, setMensajes] = useState<unknown>(null);
-  const [agotado,  setAgotado]  = useState(!id);
+  const [estado,      setEstado]      = useState(estadoInicial);
+  const [mensajes,    setMensajes]    = useState<unknown>(null);
+  const [consultado,  setConsultado]  = useState(false);
+  const [consultando, setConsultando] = useState(false);
+  const [error,       setError]       = useState(false);
 
-  useEffect(() => {
-    if (!id) return;
-    let activo = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const inicio = Date.now();
+  const consultar = async () => {
+    if (!id || consultando) return;
+    setConsultando(true);
+    setError(false);
+    try {
+      const doc = (await api.get(`/api/v1/app/documentos/${id}`)).data?.data;
+      if (doc?.estado_sri) setEstado(doc.estado_sri);
+      setMensajes(doc?.mensajes_sri ?? null);
+      setConsultado(true);
+      // En el teléfono se siente el resultado del SRI (lib/nativo.ts; en la web no hace nada)
+      if (doc?.estado_sri === "AUTORIZADO") void vibrar("exito");
+      else if (doc?.estado_sri === "DEVUELTA" || doc?.estado_sri === "RECHAZADO") void vibrar("error");
+    } catch {
+      setError(true);
+    } finally {
+      setConsultando(false);
+    }
+  };
 
-    const consultar = async () => {
-      try {
-        const res = await api.get(`/api/v1/app/documentos/${id}`);
-        const doc = res.data?.data;
-        if (!activo || !doc) return;
-        if (doc.estado_sri) setEstado(doc.estado_sri);
-        setMensajes(doc.mensajes_sri ?? null);
-        if (FINALES.has(doc.estado_sri)) return;
-      } catch {
-        if (!activo) return;   // sin red o error: se reintenta en la siguiente vuelta
-      }
-      if (Date.now() - inicio >= ESPERA_MAXIMA_MS) { setAgotado(true); return; }
-      timer = setTimeout(consultar, INTERVALO_MS);
-    };
-
-    timer = setTimeout(consultar, PRIMERA_CONSULTA_MS);
-    return () => { activo = false; clearTimeout(timer); };
-  }, [id]);
-
-  return { estado, mensajes, agotado };
+  return { estado, mensajes, consultado, consultando, error, consultar };
 }
 
 export default function PantallaResultado({
@@ -139,16 +138,11 @@ export default function PantallaResultado({
 }) {
   const router = useRouter();
   const nombre = NOMBRE[tipo];
-  const { estado, mensajes, agotado } = useEstadoDocumento(resultado.id, resultado.estado ?? "");
-  const vista  = vistaDe(nombre, estado, agotado, resultado.mensaje);
+  const { estado, mensajes, consultado, consultando, error, consultar } =
+    useEstadoDocumento(resultado.id, resultado.estado ?? "");
+  const vista  = vistaDe(nombre, estado, consultado, resultado.sri_intermitente);
   const Icono  = vista.icono;
   const esFinalConError = estado === "DEVUELTA" || estado === "RECHAZADO";
-
-  // En el teléfono se siente el resultado del SRI (lib/nativo.ts; en la web no hace nada)
-  useEffect(() => {
-    if (estado === "AUTORIZADO") void vibrar("exito");
-    else if (estado === "DEVUELTA" || estado === "RECHAZADO") void vibrar("error");
-  }, [estado]);
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-fondo">
@@ -157,12 +151,26 @@ export default function PantallaResultado({
           className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
           style={{ background: fondo(vista.tono) }}
         >
-          <Icono size={32} className={vista.girar ? "animate-spin" : undefined} style={{ color: color(vista.tono) }} />
+          <Icono size={32} style={{ color: color(vista.tono) }} />
         </div>
 
         <h2 className="text-xl font-bold mb-1 text-texto">{vista.titulo}</h2>
         {vista.detalle && (
           <p className="text-sm mb-3 text-tenue">{vista.detalle}</p>
+        )}
+
+        {resultado.id && !FINALES.has(estado) && (
+          <div className="mb-3">
+            <button
+              onClick={consultar}
+              disabled={consultando}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-acento transition-opacity hover:opacity-80 disabled:opacity-50"
+            >
+              <RefreshCw size={14} className={consultando ? "animate-spin" : undefined} aria-hidden />
+              {consultando ? "Consultando…" : "Ver estado"}
+            </button>
+            {error && <p className="text-xs text-peligro">No pudimos consultar el estado. Inténtalo de nuevo.</p>}
+          </div>
         )}
 
         {resultado.es_sandbox && (

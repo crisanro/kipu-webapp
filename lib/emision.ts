@@ -17,6 +17,16 @@ import type { MutableRefObject } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useAuthStore } from "@/store/auth.store";
 
+/** Al emitir, el backend dice si el SRI está caído: la franja del panel (AvisoShell) lo muestra. */
+export const EVENTO_ESTADO_SRI = "kipu:estado-sri";
+export interface EstadoSRIAlEmitir { ambiente: "1" | "2"; intermitencias: boolean }
+
+export function avisarEstadoSRI(data: { sri_intermitente?: boolean; es_sandbox?: boolean } | undefined): void {
+  if (typeof data?.sri_intermitente !== "boolean") return;
+  const detail: EstadoSRIAlEmitir = { ambiente: data.es_sandbox ? "1" : "2", intermitencias: data.sri_intermitente };
+  window.dispatchEvent(new CustomEvent(EVENTO_ESTADO_SRI, { detail }));
+}
+
 // Rechazos del backend antes de emitir: el usuario corrige y vuelve a enviar
 const ERRORES_DEFINITIVOS = new Set([400, 401, 402, 403, 404, 422]);
 
