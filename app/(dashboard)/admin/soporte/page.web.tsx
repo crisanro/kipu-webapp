@@ -31,6 +31,25 @@ const ESTADOS: Record<string, { label: string; desc: string; color: string }> = 
                    desc: "Cuenta verificada y con empresa." },
 };
 
+// ── Intentos de firma: qué decirle al cliente según el motivo del rechazo ──────
+// Las claves son los motivos que devuelven el firmador (services/signer.js) y el backend
+const CONSEJO_FIRMA: Record<string, string> = {
+  "contraseña incorrecta":
+    "Que la escriba igual que se la dio su proveedor, con mayúsculas y minúsculas. Si no la recuerda, el proveedor debe darle otra firma.",
+  "no se pudo abrir":
+    "El archivo está dañado o no es la firma. Que lo descargue de nuevo de su proveedor. Si sigue igual, revisa la consola del firmador.",
+  "el certificado no trae RUC":
+    "Su firma solo tiene la cédula. Antes de que pida otra, revisa la consola del firmador por si el RUC está en otro campo.",
+  "es de otro RUC": "La firma es de otra persona o empresa. Debe subir la del RUC de esta empresa.",
+  "emisor no reconocido": "Si la entidad es real y está acreditada por ARCOTEL, hay que agregarla a la lista del firmador.",
+  "la llave no es la del certificado": "El archivo viene mal armado. Que lo descargue de nuevo de su proveedor.",
+  "demasiadas repeticiones": "El archivo tiene una protección fuera de lo normal. Que lo descargue de nuevo de su proveedor.",
+  "firma vencida": "Debe renovarla con su proveedor y subir la nueva.",
+  "no es un archivo .p12": "Está eligiendo otro archivo. Debe ser el que termina en .p12.",
+  "pesa más de 1 MB": "Una firma pesa pocos KB: está eligiendo otro archivo.",
+  "el firmador no respondió": "No es culpa del cliente: el firmador estaba caído. Revísalo en Dokploy y que vuelva a intentar.",
+};
+
 const fmtFecha = (iso?: string | null) =>
   iso
     ? new Date(iso).toLocaleDateString("es-EC", { day: "2-digit", month: "short", year: "numeric" })
@@ -485,6 +504,44 @@ export default function AdminSoportePage() {
               </div>
             </div>
           )}
+
+          {/* Intentos de firma */}
+          {!!resultado.emisores?.length || !!resultado.firmas?.length ? (
+            <div className="rounded-xl p-4" style={cardStyle}>
+              <p className="text-xs font-semibold uppercase tracking-wide mb-2 text-sutil">
+                Intentos de firma electrónica
+              </p>
+              {resultado.firmas?.length ? (
+                <ul className="divide-y divide-borde border-t border-borde">
+                  {resultado.firmas.map((f: any, i: number) => {
+                    const rechazada = f.accion === "REJECT";
+                    return (
+                      <li key={`${f.created_at}-${i}`} className="py-2.5 space-y-1">
+                        <div className="flex items-start justify-between gap-3 text-xs">
+                          <span className={`inline-flex items-center gap-1 font-medium ${
+                            rechazada ? "text-peligro" : f.accion === "DELETE" ? "text-sutil" : "text-exito"}`}>
+                            {rechazada || f.accion === "DELETE" ? <XCircle size={12} /> : <CheckCircle2 size={12} />}
+                            {rechazada ? `Rechazada: ${f.motivo ?? "sin motivo"}`
+                              : f.accion === "DELETE" ? "Eliminó su firma"
+                              : `Aceptada${f.expiracion ? `, vence el ${f.expiracion}` : ""}`}
+                          </span>
+                          <span className="shrink-0 text-sutil">{fmtFechaHora(f.created_at)}</span>
+                        </div>
+                        {rechazada && CONSEJO_FIRMA[f.motivo] && (
+                          <p className="text-xs text-texto">{CONSEJO_FIRMA[f.motivo]}</p>
+                        )}
+                        <p className="text-[11px] break-words text-sutil">
+                          {[f.empresa ?? "Recuperando un RUC", f.ruc, f.entidad, f.usuario].filter(Boolean).join(" · ")}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-xs text-sutil">Todavía no hay intentos registrados.</p>
+              )}
+            </div>
+          ) : null}
 
           {/* Acciones */}
           {fb && (
