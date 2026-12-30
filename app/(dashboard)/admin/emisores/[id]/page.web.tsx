@@ -16,6 +16,7 @@ import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
 import { useModoSeguro } from "@/components/admin/ModoSeguro";
 import { Girando } from "@/components/ui/Esqueleto";
+import { NOMBRE_PERIODO, type Periodo as PeriodoPlan } from "@/components/SelectorPeriodo";
 
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString("es-EC", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
@@ -73,14 +74,16 @@ export default function AdminEmisorDetallePage() {
   // Plan y período: por defecto los que la empresa ya tiene (antes se mandaba
   // siempre PRO ANUAL y una renovación de Al Día lo pasaba a Pro).
   const [tfPlan,       setTfPlan]       = useState<"PRO" | "AL_DIA" | null>(null);
-  const [tfPeriodo,    setTfPeriodo]    = useState<"MENSUAL" | "ANUAL" | null>(null);
+  const [tfPeriodo,    setTfPeriodo]    = useState<PeriodoPlan | null>(null);
   // Lo que el cliente transfirió, CON IVA: el backend saca la base de ahí. null =
   // el precio vigente del plan y período elegidos (leído de Stripe).
   const [tfMonto,      setTfMonto]      = useState<string | null>(null);
+  // Al Día de quien declara cada semestre: { SEMESTRAL, ANUAL } ({} si no está a la venta)
+  const [preciosSem,   setPreciosSem]   = useState<Record<string, { total?: number } | null>>({});
   const [precios,      setPrecios]      = useState<Record<string, Record<string, { total?: number } | null>> | null>(null);
   useEffect(() => {
     api.get("/api/v1/app/suscripcion/precios")
-      .then((r) => setPrecios(r.data?.data ?? null))
+      .then((r) => { setPrecios(r.data?.data ?? null); setPreciosSem(r.data?.semestral ?? {}); })
       .catch(() => {});
   }, []);
   const [tfRef,        setTfRef]        = useState("");
@@ -157,8 +160,12 @@ export default function AdminEmisorDetallePage() {
   };
 
   const planTf: "PRO" | "AL_DIA"       = tfPlan ?? (emisor?.sub_plan === "AL_DIA" ? "AL_DIA" : "PRO");
-  const periodoTf: "MENSUAL" | "ANUAL" = tfPeriodo ?? (emisor?.sub_periodo === "MENSUAL" ? "MENSUAL" : "ANUAL");
-  const precioTf  = precios?.[planTf]?.[periodoTf]?.total;
+  // Quien declara cada semestre paga su Al Día cada 6 meses o al año; los demás, al mes o al año
+  const semestralTf = planTf === "AL_DIA" && emisor?.periodo_iva === "SEMESTRAL";
+  const periodosTf: PeriodoPlan[] = ["ANUAL", semestralTf ? "SEMESTRAL" : "MENSUAL"];
+  const pedidoTf  = tfPeriodo ?? emisor?.sub_periodo;
+  const periodoTf = periodosTf.find((p) => p === pedidoTf) ?? "ANUAL";
+  const precioTf  = (semestralTf ? preciosSem : precios?.[planTf])?.[periodoTf]?.total;
   const montoTf   = tfMonto ?? (precioTf ? precioTf.toFixed(2) : "");
   const NOMBRE_PLAN = { PRO: "Kipu Pro", AL_DIA: "Kipu Al Día" } as const;
 
@@ -211,7 +218,7 @@ export default function AdminEmisorDetallePage() {
         estado,
         // El plan y el período que ya tiene (antes siempre PRO ANUAL: pisaba Al Día)
         plan:      emisor?.sub_plan === "AL_DIA" ? "AL_DIA" : "PRO",
-        periodo:   emisor?.sub_periodo === "MENSUAL" ? "MENSUAL" : "ANUAL",
+        periodo:   ["MENSUAL", "SEMESTRAL"].includes(emisor?.sub_periodo) ? emisor?.sub_periodo : "ANUAL",
       }));
       await cargar();
     } catch (e: any) {
@@ -643,7 +650,7 @@ export default function AdminEmisorDetallePage() {
               <h2 className="text-sm font-semibold text-texto">Activar por transferencia</h2>
             </div>
             <p className="text-xs text-sutil">
-              Registra el pago manual y activa {NOMBRE_PLAN[planTf]} {periodoTf.toLowerCase()}. Se emite la factura de Kipu automáticamente.
+              Registra el pago manual y activa {NOMBRE_PLAN[planTf]} ({NOMBRE_PERIODO[periodoTf].toLowerCase()}). Se emite la factura de Kipu automáticamente.
             </p>
 
             {/* Plan y período: por defecto los actuales de la empresa */}
@@ -663,11 +670,10 @@ export default function AdminEmisorDetallePage() {
                 <label className="block text-xs mb-1.5 text-sutil">Período</label>
                 <select
                   value={periodoTf}
-                  onChange={(e) => { setTfPeriodo(e.target.value as "MENSUAL" | "ANUAL"); setTfMonto(null); }}
+                  onChange={(e) => { setTfPeriodo(e.target.value as PeriodoPlan); setTfMonto(null); }}
                   className="w-full px-3 py-2 rounded-lg text-sm focus:outline-none bg-superficie border border-borde text-texto"
                 >
-                  <option value="ANUAL">Anual</option>
-                  <option value="MENSUAL">Mensual</option>
+                  {periodosTf.map((p) => <option key={p} value={p}>{NOMBRE_PERIODO[p]}</option>)}
                 </select>
               </div>
             </div>

@@ -7,7 +7,7 @@ import api from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
 import { detalleError } from "@/lib/errores";
 import SelectorPeriodo, {
-  AvisoFundador, PrecioAntes, ahorroAnual, conFundador, periodoDisponible,
+  AvisoFundador, NOMBRE_PERIODO, PrecioAntes, ahorroAnual, conFundador, equivaleAlMes, periodoDisponible,
   type OfertaFundador, type Periodo, type PreciosPlan,
 } from "@/components/SelectorPeriodo";
 import {
@@ -17,7 +17,7 @@ import {
 import { dosDecimales } from "@/lib/dinero";
 import { URL_TERMINOS } from "@/lib/config";
 import { enlaceWhatsAppSemestral } from "@/lib/soporte";
-import { INCLUYE_PRO, INCLUYE_AL_DIA, SISTEMA_AL_DIA, GRATIS_INCLUYE, GRATIS_NO_INCLUYE, alDiaNoAplica } from "@/lib/planes";
+import { INCLUYE_PRO, INCLUYE_AL_DIA, incluyeAlDiaSemestral, SISTEMA_AL_DIA, GRATIS_INCLUYE, GRATIS_NO_INCLUYE, alDiaNoAplica } from "@/lib/planes";
 import { Girando } from "@/components/ui/Esqueleto";
 
 interface EstadoSub {
@@ -58,6 +58,8 @@ interface EstadoAlDia {
   disponible:         boolean;
   motivo_no_elegible: string | null;
   semestral_en_preparacion?: boolean;   // declara cada semestre: aún no puede contratar
+  semestral?: boolean;                  // su plan semestral está a la venta: `precios` son los suyos
+  precios?:   PreciosPlan;
 }
 
 // GET /suscripcion/garantia: si puede pedir la devolución del 100% (primera compra en Kipu)
@@ -249,15 +251,20 @@ export default function PlanesPage() {
   // Mensual / Anual: el selector apaga una opción solo si ninguna tarjeta visible la
   // ofrece; cada tarjeta usa su propio periodo (si el Pro no tiene mensual, la suya
   // queda en anual con "Solo anual por ahora" y Al Día sigue en mensual).
-  const visibles: PreciosPlan[] = [verPro ? precios?.PRO : null, verAlDia ? precios?.AL_DIA : null]
+  // Quien declara el IVA cada semestre tiene otro Al Día, cada 6 meses o anual. Mientras
+  // /al-dia/estado no responde no se muestra un monto: los de /suscripcion/precios no son los suyos.
+  const alDiaSemestral = alDia ? !!alDia.semestral : empresa?.periodo_iva === "SEMESTRAL";
+  const preciosAlDia: PreciosPlan | null = (alDiaSemestral ? alDia?.precios : precios?.AL_DIA) ?? null;
+  const corto: "MENSUAL" | "SEMESTRAL" = alDiaSemestral && verAlDia && !verPro ? "SEMESTRAL" : "MENSUAL";
+  const visibles: PreciosPlan[] = [verPro ? precios?.PRO : null, verAlDia ? preciosAlDia : null]
     .filter((p): p is PreciosPlan => !!p);
-  const conocidos   = visibles.some((p) => p.MENSUAL || p.ANUAL);   // Stripe caído: las dos opciones
-  const disponibles: Record<Periodo, boolean> = {
-    MENSUAL: !conocidos || visibles.some((p) => !!p.MENSUAL),
-    ANUAL:   !conocidos || visibles.some((p) => !!p.ANUAL),
-  };
-  const periodoSel: Periodo = disponibles[periodoElegido] ? periodoElegido
-                            : periodoElegido === "ANUAL" ? "MENSUAL" : "ANUAL";
+  const conocidos   = visibles.some((p) => p.MENSUAL || p.SEMESTRAL || p.ANUAL);   // Stripe caído: las dos opciones
+  const hayCorto    = !conocidos || visibles.some((p) => !!(p.MENSUAL || p.SEMESTRAL));
+  const hayAnual    = !conocidos || visibles.some((p) => !!p.ANUAL);
+  const disponibles = { [corto]: hayCorto, ANUAL: hayAnual };
+  // Aquí adentro solo hay dos: MENSUAL (la opción corta) y ANUAL; cada tarjeta la traduce a la suya
+  const quiereAnual = periodoElegido === "ANUAL";
+  const periodoSel: Periodo = (quiereAnual ? hayAnual : !hayCorto) ? "ANUAL" : "MENSUAL";
 
   const periodo      = periodoDisponible(precios?.PRO, periodoSel);       // el de la tarjeta del Pro
   const soloAnualPro = periodoSel === "MENSUAL" && periodo === "ANUAL";
@@ -580,8 +587,8 @@ export default function PlanesPage() {
               {(verPro || verAlDia) && (
                 <div className="flex justify-center pt-1">
                   {/* Sin "ahorras $X": cada tarjeta muestra el suyo en la vista anual */}
-                  <SelectorPeriodo valor={periodoSel} onCambio={setPeriodo} precios={null}
-                                   disponibles={disponibles} />
+                  <SelectorPeriodo valor={periodoSel === "ANUAL" ? "ANUAL" : corto} onCambio={setPeriodo} precios={null}
+                                   disponibles={disponibles} corto={corto} />
                 </div>
               )}
               {(verPro || verAlDia) && (
@@ -589,9 +596,10 @@ export default function PlanesPage() {
               {verAlDia && (
                 <TarjetaAlDia
                   estado={alDia}
-                  precios={precios?.AL_DIA ?? null}
-                  fundador={fundador}
-                  periodo={periodoSel}
+                  precios={preciosAlDia}
+                  fundador={alDiaSemestral ? null : fundador}
+                  periodo={periodoSel !== "ANUAL" && alDiaSemestral ? "SEMESTRAL" : periodoSel}
+                  planSemestral={alDiaSemestral}
                   enProduccion={enProduccion}
                   esAdmin={esAdmin}
                   tienePro={!!sub?.activa && !esAlDia}
@@ -908,15 +916,16 @@ function AhorroAnual({ precios }: { precios: PreciosPlan | null | undefined }) {
   if (ahorro === null) return null;
   return (
     <p className="text-xs font-semibold mt-1 text-acento">
-      Ahorras ${ahorro.toFixed(2)} al año frente al pago mensual
+      Ahorras ${ahorro.toFixed(2)} al año frente al pago {precios?.SEMESTRAL ? "cada 6 meses" : "mensual"}
     </p>
   );
 }
 
 // ── Tarjeta Kipu Al Día (la recomendada) ─────────────────────────────────────
 // Los términos y el pago están en /al-dia: aquí se presenta y se lleva allá.
-function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, enProduccion, esAdmin, tienePro, noAplica, ruc }: {
+function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, planSemestral, enProduccion, esAdmin, tienePro, noAplica, ruc }: {
   estado: EstadoAlDia | null; precios: PreciosPlan | null; fundador: OfertaFundador | null; periodo: Periodo;
+  planSemestral: boolean;   // declara cada semestre: sus precios y límites son otros
   enProduccion: boolean; esAdmin: boolean; tienePro: boolean;
   noAplica: boolean;   // sociedad u obligado a llevar contabilidad (lib/planes.ts: alDiaNoAplica)
   ruc: string | null | undefined;
@@ -927,9 +936,8 @@ function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, en
   const precios = conFundador(normales, fundador);
   const total = precios?.[periodo]?.total ?? null;   // sin Stripe no se inventa un monto
   const base  = precios?.[periodo]?.base  ?? null;   // sin IVA (el backend lo saca con IVA_RATE del .env)
-  const unidad = periodo === "ANUAL" ? "año" : "mes";
 
-  // Declara el IVA cada semestre: los precios de hoy no son para él, se le lleva a WhatsApp
+  // Declara el IVA cada semestre y su plan no está a la venta: se le lleva a WhatsApp
   const semestral = !noAplica && !!estado?.semestral_en_preparacion;
 
   // Por qué no se puede contratar (quien no aplica lo sabe primero; después, la producción, como en Pro)
@@ -982,21 +990,23 @@ function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, en
           <div className="flex items-baseline gap-2">
             {fundador?.precios?.[periodo] && <PrecioAntes antes={normales?.[periodo]?.total} ahora={total} />}
             <span className="text-4xl font-extrabold text-texto">${total.toFixed(2)}</span>
-            <span className="text-sm text-sutil">IVA incluido / {unidad}</span>
+            <span className="text-sm text-sutil">IVA incluido / {periodo === "MENSUAL" ? "mes" : periodo === "ANUAL" ? "año" : "6 meses"}</span>
           </div>
         ) : (
           <p className="text-sm text-sutil">
-            {periodo === "ANUAL" ? "Anual" : "Mensual"} · el precio lo ves al pagar
+            {NOMBRE_PERIODO[periodo]} · el precio lo ves al pagar
           </p>
         )}
         {/* Como en Pro: la base sin IVA, para que los dos se lean igual */}
         {total !== null && base !== null && (
           <p className="text-xs mt-1 text-sutil">
-            ${base.toFixed(2)} + IVA
-            {periodo === "ANUAL" && ` · equivale a $${(total / 12).toFixed(2)}/mes`}
+            {[`$${base.toFixed(2)} + IVA`, equivaleAlMes(total, periodo)].filter(Boolean).join(" · ")}
           </p>
         )}
         {periodo === "ANUAL" && <AhorroAnual precios={precios} />}
+        {planSemestral && (
+          <p className="text-xs mt-1 text-tenue">Para quien declara el IVA cada semestre: se paga cada 6 meses o al año.</p>
+        )}
         <AvisoFundador fundador={fundador} normal={normales} periodo={periodo} className="mt-1" />
         <p className="text-xs mt-1 text-sutil">
           Tu precio no sube mientras sigas suscrito. Sin permanencia.
@@ -1005,7 +1015,7 @@ function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, en
       </div>
 
       <div className="space-y-2.5 mb-5 flex-1">
-        {INCLUYE_AL_DIA.map((t) => (
+        {(planSemestral ? incluyeAlDiaSemestral(periodo === "ANUAL") : INCLUYE_AL_DIA).map((t) => (
           <div key={t} className="flex items-start gap-2.5">
             <CheckCircle2 size={14} className="shrink-0 mt-0.5 text-exito" />
             <p className="text-sm font-medium text-texto">{t}</p>

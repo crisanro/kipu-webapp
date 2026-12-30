@@ -49,12 +49,44 @@ export interface CompraMes {
   papel_extra: number; cobro_papel: number;          // en papel después de los incluidos, y su valor
   pasa_compras: boolean; segundo_mes: boolean;       // electrónicas sobre el tope (y el mes anterior también)
   ajuste_mes: number;                                // lo que subiría al mes si toca el ajuste
+  // Plan semestral: los límites son por semestre (enero-junio, julio-diciembre)
+  semestral?: boolean;
+  electronicas_semestre?: number; papel_semestre?: number;   // acumulado del semestre hasta ese mes
+  cobro_compras?: number;                                    // electrónicas de más que se cobran en ese mes
 }
-export interface Limites { compras: number; papel: number; precio_papel: number; ajuste: number }
+export interface Limites {
+  compras: number; papel: number; precio_papel: number; ajuste: number;
+  compras_semestre: number; papel_semestre: number;
+}
 
 export function nombreMes(periodo: string, largo = false): string {
   const [anio, mes] = periodo.split("-").map(Number);
   return new Date(anio, mes - 1, 15).toLocaleDateString("es-EC", { month: largo ? "long" : "short" });
+}
+
+// Canceló el plan semestral y su servicio termina antes del vencimiento (términos 6.0, sección 9)
+export function ServicioTermina({ el }: { el: string | null | undefined }) {
+  if (!el) return null;
+  const dia = new Date(`${el}T12:00:00`).toLocaleDateString("es-EC", { day: "numeric", month: "short" });
+  return <span className="text-xs font-semibold text-alerta">su servicio termina el {dia}: preséntala antes</span>;
+}
+
+// "2.º semestre 2026: 310/300 compras · 33/30 en papel": cada mes trae el acumulado de su semestre
+export function ComprasSemestre({ m, limites }: { m: CompraMes; limites: Limites }) {
+  const compras = m.electronicas_semestre ?? 0, papel = m.papel_semestre ?? 0;
+  const [anio, mes] = m.periodo.split("-").map(Number);
+  return (
+    <span className="whitespace-nowrap">
+      {mes <= 6 ? "1.er" : "2.º"} semestre {anio}:{" "}
+      <span className={compras > limites.compras_semestre ? "font-semibold text-alerta" : undefined}>
+        {compras}/{limites.compras_semestre} compras
+      </span>
+      {" · "}
+      <span className={papel > limites.papel_semestre ? "font-semibold text-alerta" : undefined}>
+        {papel}/{limites.papel_semestre} en papel
+      </span>
+    </span>
+  );
 }
 
 // "nov: 134/100 compras · 12/10 en papel ($2.00 aparte)"

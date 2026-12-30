@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarCheck, KeyRound, Loader2, UserX, Users } from "lucide-react";
 import api from "@/lib/api";
-import { caja, ComprasCorto, Etiqueta, ResumenHasta, Vence, type CompraMes, type Limites, type Yo } from "./_comun";
+import { caja, ComprasCorto, ComprasSemestre, Etiqueta, ResumenHasta, ServicioTermina, Vence, type CompraMes, type Limites, type Yo } from "./_comun";
 import { detalleError } from "@/lib/errores";
 import { diaVencimiento, VENCIMIENTOS } from "@/content/datos-tributarios";
 
 interface Pendiente {
   id: number; tipo: string; nombre: string; estado: string; vencimiento: string; dias: number;
+  servicio_termina?: string | null;   // canceló y termina antes del vencimiento
   resumen_hasta: string | null; dias_resumen: number | null;   // solo mientras falta mandar el resumen
 }
 interface Cliente {
@@ -182,7 +183,7 @@ export default function EquipoAlDiaPage() {
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {!c.pago_al_dia && <Etiqueta estado="NO_PAGADO" />}
-                  {c.cancela && <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ color: "var(--kipu-subtle)", border: "1px solid var(--kipu-border)" }}>Cancela al fin de mes</span>}
+                  {c.cancela && <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ color: "var(--kipu-subtle)", border: "1px solid var(--kipu-border)" }}>Cancela al fin del período</span>}
                   {!c.clave_guardada && (
                     <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full"
                           style={{ color: "var(--kipu-warning)", border: "1px solid color-mix(in srgb, var(--kipu-warning) 40%, transparent)" }}>
@@ -200,13 +201,19 @@ export default function EquipoAlDiaPage() {
                       <Etiqueta estado={p.estado} />
                       <Vence dias={p.dias} estado={p.estado} />
                       <ResumenHasta hasta={p.resumen_hasta} dias={p.dias_resumen} />
+                      <ServicioTermina el={p.servicio_termina} />
                     </div>
                   ))}
               </div>
               {/* Compras del mes anterior y del actual frente a lo que cubre el precio */}
               {c.compras && limites && (
                 <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-sutil">
-                  {[...c.compras].reverse().map(m => <ComprasCorto key={m.periodo} m={m} limites={limites} />)}
+                  {/* Semestral: el acumulado hasta hoy y, en enero y julio, también el del semestre que se declara */}
+                  {[...c.compras].reverse()
+                    .filter((m, i, todos) => !m.semestral || i === todos.length - 1 || /-(06|12)$/.test(m.periodo))
+                    .map(m => m.semestral
+                      ? <ComprasSemestre key={m.periodo} m={m} limites={limites} />
+                      : <ComprasCorto key={m.periodo} m={m} limites={limites} />)}
                   {c.compras.some(m => m.segundo_mes) && (
                     <span className="font-semibold text-alerta">2.º mes sobre {limites.compras}: toca proponer el ajuste</span>
                   )}

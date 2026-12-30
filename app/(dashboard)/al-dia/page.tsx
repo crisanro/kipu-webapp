@@ -11,11 +11,11 @@ import PanelCliente from "@/components/al-dia/PanelCliente";
 import TextoTerminos from "@/components/al-dia/TextoTerminos";
 import OfertaRenta from "@/components/renta/OfertaRenta";
 import {
-  HeroAlDia, DemoAlDia, ComoFunciona, QueIncluye, Confianza, GarantiaAlDia, Preguntas,
+  HeroAlDia, DemoAlDia, ComoFunciona, QueIncluye, Confianza, GarantiaAlDia, Preguntas, type PrimeraDeclaracion,
 } from "@/components/al-dia/Venta";
 import SoloWeb from "@/components/SoloWeb";
 import SelectorPeriodo, {
-  AvisoFundador, conFundador, periodoDisponible, type OfertaFundador, type Periodo, type PreciosPlan,
+  AvisoFundador, CADA_PERIODO, conFundador, equivaleAlMes, periodoDisponible, type OfertaFundador, type Periodo, type PreciosPlan,
 } from "@/components/SelectorPeriodo";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { alDiaNoAplica } from "@/lib/planes";
@@ -33,6 +33,8 @@ interface Estado {
   precio_renta:         { total: number } | null;   // Kipu Renta (Stripe), para quien no llega a 6 meses
   motivo_no_elegible:   string | null;
   semestral_en_preparacion?: boolean;            // declara cada semestre: aún no puede contratar
+  semestral?:                boolean;            // su plan semestral está a la venta: precios SEMESTRAL y ANUAL
+  primera_declaracion?:      PrimeraDeclaracion | null;   // la que entra si paga hoy (solo plan semestral)
   confirmar_periodo_iva?:    boolean;            // RIMPE Emprendedor marcado como mensual: se le pregunta
   version_terminos:     string;
   aceptado:             boolean;
@@ -68,10 +70,11 @@ export default function KipuAlDiaPage() {
   const [guardandoIva, setGuardandoIva] = useState(false);
   const [enviando,  setEnviando]  = useState(false);
   const [error,     setError]     = useState("");
-  // Mensual / Anual (anual por defecto). Desde /planes llega con ?periodo= (lo que eligió allá).
+  // Mensual (o cada 6 meses, según cada cuánto declare) / Anual (anual por defecto). Desde /planes llega con ?periodo= (lo que eligió allá).
   // Leerlo aquí no descuadra la hidratación: el primer render es el de "cargando".
   const [periodoElegido, setPeriodo] = useState<Periodo>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("periodo") === "MENSUAL"
+    typeof window !== "undefined"
+    && ["MENSUAL", "SEMESTRAL"].includes(new URLSearchParams(window.location.search).get("periodo") ?? "")
       ? "MENSUAL" : "ANUAL");
 
   const traer = () => Promise.all([
@@ -125,6 +128,7 @@ export default function KipuAlDiaPage() {
     try {
       await api.patch("/api/v1/app/emisor/config", { periodo_iva: "SEMESTRAL" });
       await Promise.all([refrescarEmpresaActual(), cargar()]);
+      setDeclara(null);   // la pregunta ya no sale: sigue con los términos y el precio de su plan
     } catch (err: unknown) {
       setError(detalleError(err, "No pudimos guardar cada cuánto declaras. Intenta de nuevo."));
     } finally {
@@ -174,7 +178,9 @@ export default function KipuAlDiaPage() {
 
   const caja = { background: "var(--kipu-surface)", border: "1px solid var(--kipu-border)" };
   // Si el elegido no se ofrece, el otro. Sin el precio de Stripe no se muestra un monto (se ve al pagar).
-  const periodo = periodoDisponible(estado?.precios, periodoElegido);
+  const planSemestral = !!estado?.semestral;
+  const corto   = planSemestral ? "SEMESTRAL" : "MENSUAL";
+  const periodo = periodoDisponible(estado?.precios, periodoElegido === "ANUAL" ? "ANUAL" : corto);
   // Lo que se cobra hoy: el de fundador mientras queden cupos (el backend elige el Price)
   const preciosHoy = conFundador(estado?.precios, estado?.fundador);
   const precio  = preciosHoy?.[periodo]?.total ?? null;
@@ -182,7 +188,7 @@ export default function KipuAlDiaPage() {
   const precioNormal = estado?.precios?.[periodo]?.total ?? null;
   const avisoFundador = <AvisoFundador fundador={estado?.fundador} normal={estado?.precios} periodo={periodo}
                                        className="mt-1" />;
-  const unidad  = periodo === "ANUAL" ? "al año" : "al mes";
+  const unidad  = CADA_PERIODO[periodo];
 
   if (cargando) {
     return (
@@ -293,16 +299,32 @@ export default function KipuAlDiaPage() {
         </label>
 
         <div className="flex flex-col items-center gap-1.5 pt-1">
-          <SelectorPeriodo valor={periodo} onCambio={setPeriodo} precios={preciosHoy} />
+          <SelectorPeriodo valor={periodo} onCambio={setPeriodo} precios={preciosHoy} corto={corto} />
           {avisoFundador}
-          {precio !== null && (base !== null || periodo === "ANUAL") && (
+          {precio !== null && (
             <p className="text-xs text-sutil">
-              {base !== null && `$${base.toFixed(2)} + IVA`}
-              {base !== null && periodo === "ANUAL" && " · "}
-              {periodo === "ANUAL" && `equivale a $${(precio / 12).toFixed(2)} al mes`}
+              {[base !== null ? `$${base.toFixed(2)} + IVA` : null, equivaleAlMes(precio, periodo)]
+                .filter(Boolean).join(" · ")}
+            </p>
+          )}
+          {planSemestral && (
+            <p className="text-xs text-center text-tenue">
+              {periodo === "ANUAL"
+                ? "Cubre dos declaraciones semestrales de IVA y tu declaración de renta."
+                : "Cubre una declaración semestral de IVA. La renta va incluida desde tu segundo semestre seguido."}
             </p>
           )}
         </div>
+
+        {/* Términos 6.0, sección 6: "Antes de pagar te mostramos cuál es la primera" */}
+        {estado?.primera_declaracion && (
+          <p className="rounded-lg px-4 py-3 text-sm bg-acento/8 border border-acento/25 text-texto">
+            Si pagas hoy, la primera declaración que presentamos es la de{" "}
+            <b>IVA del {estado.primera_declaracion.nombre}</b>, que vence el{" "}
+            {new Date(`${estado.primera_declaracion.vencimiento}T12:00:00`)
+              .toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" })}.
+          </p>
+        )}
 
         {/* Tiene Pro: qué pasa con lo que ya pagó */}
         {estado?.cambio_desde_pro && (() => {
@@ -392,14 +414,15 @@ export default function KipuAlDiaPage() {
           </div>
         )}
         {semestral && avisoSemestral}
-        <HeroAlDia sinPrecio={semestral} precio={precio} base={base} periodo={periodo} onContratar={irAContratar}
+        <HeroAlDia sinPrecio={semestral} semestral={planSemestral} precio={precio} base={base} periodo={periodo} onContratar={irAContratar}
                    antes={estado?.fundador?.precios?.[periodo] ? precioNormal : null} aviso={avisoFundador} />
-        <DemoAlDia ruc={empresa?.ruc} semestral={empresa?.periodo_iva === "SEMESTRAL"} enProduccion={enProduccion} />
+        <DemoAlDia ruc={empresa?.ruc} semestral={planSemestral || empresa?.periodo_iva === "SEMESTRAL"} enProduccion={enProduccion}
+                   primera={estado?.primera_declaracion} />
         <ComoFunciona />
-        <QueIncluye precioRenta={estado?.precio_renta?.total ?? null} />
+        <QueIncluye precioRenta={estado?.precio_renta?.total ?? null} semestral={planSemestral} />
         <Confianza />
         <GarantiaAlDia />
-        <Preguntas />
+        <Preguntas semestral={planSemestral} />
 
         <section id="contratar" className="space-y-3 scroll-mt-4">
           <h2 className="text-lg font-bold text-texto">Contratar Kipu Al Día</h2>

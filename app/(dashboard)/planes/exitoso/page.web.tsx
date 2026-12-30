@@ -8,7 +8,7 @@ import {
   CheckCircle2, Zap, CreditCard, ArrowRight,
   FileText, Sparkles, KeyRound,
 } from "lucide-react";
-import { INCLUYE_AL_DIA, INCLUYE_PRO } from "@/lib/planes";
+import { INCLUYE_AL_DIA, INCLUYE_PRO, incluyeAlDiaSemestral } from "@/lib/planes";
 import { Girando } from "@/components/ui/Esqueleto";
 
 export default function PagoExitosoPage() {
@@ -201,7 +201,7 @@ export default function PagoExitosoPage() {
               {/* Las mismas listas que la página de Planes (lib/planes.ts) */}
               {(esAlDia
                 // El horario es el de los términos de Al Día (app/legal/kipu_al_dia_v1.md, en el backend)
-                ? [...INCLUYE_AL_DIA, "Soporte de lunes a viernes, de 8:00 a 17:00"]
+                ? [...(empresa?.periodo_iva === "SEMESTRAL" ? incluyeAlDiaSemestral(periodo === "ANUAL") : INCLUYE_AL_DIA), "Soporte de lunes a viernes, de 8:00 a 17:00"]
                 : INCLUYE_PRO
               ).map((item, i) => (
                 <div key={i} className="flex items-center gap-2">

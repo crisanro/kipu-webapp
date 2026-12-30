@@ -17,7 +17,11 @@ import { diaVencimiento } from "@/content/datos-tributarios";
 import { EtiquetaEjemplo } from "@/components/EjemploPro";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { dolares } from "@/lib/dinero";
-import { AL_DIA_COMPRAS_EXTRA, AL_DIA_COMPRAS_MES, AL_DIA_FISICOS_MES, AL_DIA_FISICO_EXTRA } from "@/lib/planes";
+import {
+  AL_DIA_COMPRAS_EXTRA, AL_DIA_COMPRAS_MES, AL_DIA_COMPRAS_SEMESTRE, AL_DIA_FISICOS_MES, AL_DIA_FISICOS_SEMESTRE,
+  AL_DIA_FISICO_EXTRA,
+} from "@/lib/planes";
+import { CADA_PERIODO, NOMBRE_PERIODO, type Periodo as PeriodoPago } from "@/components/SelectorPeriodo";
 
 const caja  = { background: "var(--kipu-surface)", border: "1px solid var(--kipu-border)" };
 const fechaCorta = (d: Date) => d.toLocaleDateString("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -116,8 +120,11 @@ export function ListaPreguntas({ preguntas }: { preguntas: [string, string][] })
 
 interface Periodo { nombre: string; vence: Date; cerrado: boolean }
 
+/** GET /al-dia/estado → primera_declaracion: la que entra si contrata hoy el plan semestral. */
+export interface PrimeraDeclaracion { nombre: string; vencimiento: string }
+
 /** Próxima declaración de IVA y las dos anteriores. */
-function calendario(ruc: string | null | undefined, semestral: boolean) {
+function calendario(ruc: string | null | undefined, semestral: boolean, primera: PrimeraDeclaracion | null) {
   const [y, m, d] = hoyEC().split("-").map(Number);
   const hoy = new Date(y, m - 1, d);
   const dia = diaVencimiento(ruc ?? "") ?? 28;
@@ -138,8 +145,14 @@ function calendario(ruc: string | null | undefined, semestral: boolean) {
   // La primera incluida es la del periodo en curso (se declara al mes siguiente).
   // El periodo termina el último día del mes anterior a su vencimiento.
   const fin = (p: Periodo) => new Date(p.vence.getFullYear(), p.vence.getMonth(), 0);
-  const i = Math.max(0, lista.findIndex((p) => fin(p) >= hoy));
-  const proxima = { ...lista[i], cerrado: false };
+  // En el plan semestral la decide el backend: hasta el 5 de enero o julio entra la que vence ese mes.
+  const vence = primera ? new Date(`${primera.vencimiento}T00:00:00`) : null;
+  const i = Math.max(0, lista.findIndex((p) => vence
+    ? p.vence.getFullYear() === vence.getFullYear() && p.vence.getMonth() === vence.getMonth()
+    : fin(p) >= hoy));
+  const proxima = primera && vence
+    ? { nombre: `IVA del ${primera.nombre}`, vence, cerrado: fin({ ...lista[i], vence }) < hoy }
+    : { ...lista[i], cerrado: false };
   const anteriores = lista.slice(Math.max(0, i - 2), i).reverse();
   return { proxima, anteriores, hoy, anioRenta: m > 3 ? y - 1 : y - 2 };
 }
@@ -169,11 +182,12 @@ function useVentasMesPasado(enProduccion: boolean): Ventas | null {
 }
 
 // ── Encabezado ────────────────────────────────────────────────────────────────
-export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContratar, antes = null, aviso = null, sinPrecio = false }: {
-  precio: number | null; base?: number | null; periodo?: "MENSUAL" | "ANUAL"; onContratar: () => void;
+export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContratar, antes = null, aviso = null, sinPrecio = false, semestral = false }: {
+  precio: number | null; base?: number | null; periodo?: PeriodoPago; onContratar: () => void;
   antes?: number | null;     // precio normal, tachado, si se cobra el de fundador
   aviso?: ReactNode;         // "Precio de fundador: quedan N de 20 cupos"
-  sinPrecio?: boolean;       // declara cada semestre: ni el precio ni los límites de hoy son los suyos
+  sinPrecio?: boolean;       // declara cada semestre y su plan no está a la venta: sin precio ni límites
+  semestral?: boolean;       // el plan de quien declara cada semestre: sus límites son por semestre
 }) {
   return (
     <CajaHero icono={<CalendarCheck size={18} />} nombre={ES_APP_NATIVA ? "Kipu Al Día · Tu contador" : "Kipu Al Día"}>
@@ -196,8 +210,9 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
             Tú facturas.<br />Nosotros declaramos.
           </h1>
           <p className="text-sm md:text-base max-w-xl text-tenue">
-            Cada mes revisamos tus ventas y compras, te mandamos el resumen por WhatsApp y presentamos
-            tus declaraciones de IVA y renta al SRI. Tú sigues con tu negocio.
+            {semestral
+              ? "Cada mes revisamos tus ventas y compras. En enero y julio te mandamos el resumen por WhatsApp y presentamos tu declaración semestral de IVA al SRI. Tú sigues con tu negocio."
+              : "Cada mes revisamos tus ventas y compras, te mandamos el resumen por WhatsApp y presentamos tus declaraciones de IVA y renta al SRI. Tú sigues con tu negocio."}
           </p>
         </>
       )}
@@ -209,7 +224,7 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
             )}
             <span className="text-3xl font-extrabold text-texto">${precio.toFixed(2)}</span>
             <span className="text-sm ml-1.5 text-tenue">
-              {periodo === "ANUAL" ? "al año" : "al mes"}, IVA incluido
+              {CADA_PERIODO[periodo]}, IVA incluido
             </span>
             {/* La base sin IVA, como en /planes */}
             {base !== null && (
@@ -219,7 +234,7 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
           </div>
         ) : (
           <span className="text-sm text-sutil">
-            {periodo === "ANUAL" ? "Anual" : "Mensual"} · el precio lo ves al pagar
+            {NOMBRE_PERIODO[periodo]} · el precio lo ves al pagar
           </span>
         )}
         <button type="button" onClick={onContratar}
@@ -231,8 +246,12 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
       {/* Los límites a la vista, junto al precio (lib/planes.ts) */}
       <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-texto">
         {[
-          `IVA y renta presentados por ${ES_APP_NATIVA ? "tu contador" : "nosotros"}`,
-          ...(sinPrecio ? [] : [
+          // Cada 6 meses, la renta va desde el segundo semestre seguido: no se promete aquí
+          `${semestral && periodo !== "ANUAL" ? "IVA semestral presentado" : "IVA y renta presentados"} por ${ES_APP_NATIVA ? "tu contador" : "nosotros"}`,
+          ...(sinPrecio ? [] : semestral ? [
+            `Hasta ${AL_DIA_COMPRAS_SEMESTRE} compras electrónicas por semestre`,
+            `${AL_DIA_FISICOS_SEMESTRE} comprobantes en papel por semestre`,
+          ] : [
             `Hasta ${AL_DIA_COMPRAS_MES} compras electrónicas al mes`,
             `${AL_DIA_FISICOS_MES} comprobantes en papel al mes`,
           ]),
@@ -253,11 +272,13 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
 }
 
 // ── Demo: así se ve tu Kipu Al Día ────────────────────────────────────────────
-export function DemoAlDia({ ruc, semestral, enProduccion }: {
+export function DemoAlDia({ ruc, semestral, enProduccion, primera = null }: {
   ruc?: string | null; semestral: boolean; enProduccion: boolean;
+  primera?: PrimeraDeclaracion | null;   // plan semestral: la calcula el backend (regla del día 5)
 }) {
-  const ventas = useVentasMesPasado(enProduccion);
-  const { proxima, anteriores, hoy, anioRenta } = calendario(ruc, semestral);
+  // Las ventas de un mes no sirven de ejemplo para el resumen de un semestre
+  const ventas = useVentasMesPasado(enProduccion && !semestral);
+  const { proxima, anteriores, hoy, anioRenta } = calendario(ruc, semestral, primera);
   const diasFaltan = Math.round((proxima.vence.getTime() - hoy.getTime()) / 86400000);
 
   return (
@@ -315,7 +336,7 @@ export function DemoAlDia({ ruc, semestral, enProduccion }: {
               </>
             ) : (
               <>
-                Hola 👋, te escribe el equipo de Kipu. Revisamos tu {MESES[(Number(hoyEC().slice(5, 7)) + 10) % 12]}: vendiste <b>{dolares(3240.5)}</b> y
+                Hola 👋, te escribe el equipo de Kipu. Revisamos tu {semestral ? "semestre" : MESES[(Number(hoyEC().slice(5, 7)) + 10) % 12]}: vendiste <b>{dolares(3240.5)}</b> y
                 compraste <b>{dolares(890)}</b>. IVA cobrado {dolares(486.08)} − IVA de tus compras {dolares(133.5)} ={" "}
                 <b>{dolares(352.58)} a pagar</b>. Si está bien, no hagas nada: lo presentamos antes de la fecha límite.
                 Si algo no cuadra, respóndenos aquí.
@@ -377,6 +398,12 @@ const INCLUYE = [
   "Respuesta a notificaciones del SRI de los periodos que presentamos",
   "Comprobante de cada declaración presentada",
 ];
+const INCLUYE_SEMESTRAL = [
+  "Declaración semestral de IVA, dentro del plazo del SRI: una con el pago de 6 meses, dos con el anual",
+  "Declaración anual de renta, con gastos personales: con el pago anual, o desde tu segundo semestre seguido si pagas cada 6 meses",
+  `Revisión de tus compras cada mes: hasta ${AL_DIA_COMPRAS_SEMESTRE} electrónicas (las tomamos del SRI) y ${AL_DIA_FISICOS_SEMESTRE} en papel por semestre`,
+  ...INCLUYE.slice(3),
+];
 const SISTEMA = [
   "Facturas, notas y retenciones sin límite",
   "Registro de compras y reportes de IVA, renta y ATS",
@@ -385,8 +412,14 @@ const SISTEMA = [
 ];
 // Servicios aparte que se cotizan caso por caso (no son cobros automáticos ni
 // Prices de Stripe): sus rangos viven solo aquí. El de papel sale de lib/planes.ts.
-const EXTRAS_COTIZADOS: [string, string][] = [
+const EXTRAS_MENSUAL: [string, string][] = [
   [`Comprobantes de compra en papel, después de los ${AL_DIA_FISICOS_MES} del mes`, `$${AL_DIA_FISICO_EXTRA} cada uno`],
+];
+const EXTRAS_SEMESTRAL: [string, string][] = [
+  [`Compras electrónicas, después de las ${AL_DIA_COMPRAS_SEMESTRE} del semestre`, `$${AL_DIA_COMPRAS_EXTRA} por cada 100 más`],
+  [`Comprobantes de compra en papel, después de los ${AL_DIA_FISICOS_SEMESTRE} del semestre`, `$${AL_DIA_FISICO_EXTRA} cada uno`],
+];
+const EXTRAS_COTIZADOS: [string, string][] = [
   ["Declaraciones de meses anteriores a contratar", "$10 por periodo"],
   ["Sustitutivas de declaraciones que no hicimos nosotros", "$15 cada una"],
   ["Devolución de IVA o de renta", "$40 a $60"],
@@ -394,11 +427,13 @@ const EXTRAS_COTIZADOS: [string, string][] = [
 ];
 
 // precioRenta: el de Kipu Renta, del Price de Stripe (GET /al-dia/estado → precio_renta)
-export function QueIncluye({ precioRenta = null }: { precioRenta?: number | null }) {
+export function QueIncluye({ precioRenta = null, semestral = false }: { precioRenta?: number | null; semestral?: boolean }) {
   // En la app sin nombrar Kipu Renta, que la app no vende (la web no pide su precio ahí)
   const extras: [string, string][] = [
-    ["Renta anual si estuviste menos de 6 meses en el plan",
+    [semestral ? "Renta anual en tu primer semestre, si pagas cada 6 meses"
+               : "Renta anual si estuviste menos de 6 meses en el plan",
      precioRenta !== null ? `$${precioRenta.toFixed(2)}` : ES_APP_NATIVA ? "Se cotiza" : "Precio de Kipu Renta"],
+    ...(semestral ? EXTRAS_SEMESTRAL : EXTRAS_MENSUAL),
     ...EXTRAS_COTIZADOS,
   ];
   return (
@@ -407,7 +442,7 @@ export function QueIncluye({ precioRenta = null }: { precioRenta?: number | null
         <h2 className="text-base font-bold text-texto">
           {ES_APP_NATIVA ? "Qué hace tu contador" : "Qué incluye"}
         </h2>
-        <ListaConMarca items={INCLUYE} incluido />
+        <ListaConMarca items={semestral ? INCLUYE_SEMESTRAL : INCLUYE} incluido />
         {/* En la app Al Día se vende solo como el servicio del contador (Apple
             3.1.3(e)): sin la lista de funciones digitales que trae, que un
             revisor leería como una compra de funciones fuera de la tienda */}
@@ -501,7 +536,7 @@ export function GarantiaAlDia() {
 // ── Preguntas frecuentes ─────────────────────────────────────────────────────
 const PREGUNTAS: [string, string][] = [
   ["Si contrato hoy, ¿cuál es la primera declaración que hacen?",
-   "La del mes en que contratas, que se presenta el mes siguiente (si declaras semestral, la del semestre en curso). Las de meses anteriores no están incluidas: las presentas tú o, si nos avisas con tiempo, las hacemos como extra ($10 por periodo)."],
+   "La del mes en que contratas, que se presenta el mes siguiente. Las de meses anteriores no están incluidas: las presentas tú o, si nos avisas con tiempo, las hacemos como extra ($10 por periodo)."],
   ["¿Cuántas compras incluye?",
    `Hasta ${AL_DIA_COMPRAS_MES} compras electrónicas al mes, que tomamos de los comprobantes que el SRI tiene a tu nombre, y ${AL_DIA_FISICOS_MES} comprobantes de compra en papel, que registramos nosotros. Cada comprobante en papel adicional cuesta $${AL_DIA_FISICO_EXTRA}: mejor pide factura electrónica. Si pasas de ${AL_DIA_COMPRAS_MES} compras electrónicas dos meses seguidos, te escribimos y, con 30 días de aviso, el plan sube $${AL_DIA_COMPRAS_EXTRA} al mes por cada ${AL_DIA_COMPRAS_MES} compras más. Si no estás de acuerdo, cancelas sin costo.`],
   ["¿Y si no estoy de acuerdo con el resumen?",
@@ -520,15 +555,31 @@ const PREGUNTAS: [string, string][] = [
    "Para personas naturales no obligadas a llevar contabilidad, en régimen general o RIMPE Emprendedor. Las sociedades no pueden contratarlo. Si eres obligado a llevar contabilidad o RIMPE Negocio Popular, escríbenos."],
 ];
 
+// Las que cambian en el plan semestral (términos 6.0, sección 6): mantenerlas iguales
+const SEMESTRAL: Record<string, string> = {
+  "Si contrato hoy, ¿cuál es la primera declaración que hacen?":
+    "Si pagas hasta el 5 de enero o de julio, la que vence ese mes. Si pagas después, la siguiente. Antes de pagar te mostramos cuál es. Las anteriores no están incluidas: las presentas tú o, si nos avisas con tiempo, las hacemos como extra ($10 por periodo).",
+  "¿Cuántas compras incluye?":
+    `Hasta ${AL_DIA_COMPRAS_SEMESTRE} compras electrónicas por semestre, que tomamos de los comprobantes que el SRI tiene a tu nombre, y ${AL_DIA_FISICOS_SEMESTRE} comprobantes de compra en papel, que registramos nosotros. Si pasas, no te cortamos el servicio: cada 100 electrónicas más, o fracción, cuesta $${AL_DIA_COMPRAS_EXTRA} una sola vez por ese semestre, y cada comprobante en papel adicional, $${AL_DIA_FISICO_EXTRA}. Te avisamos el valor antes y esperamos tu aprobación.`,
+  "¿El IVA se los pago a ustedes?":
+    "No. El impuesto lo pagas tú al SRI; nosotros te avisamos el valor exacto y la fecha límite. A Kipu solo le pagas tu plan.",
+  "¿Puedo cancelar cuando quiera?":
+    "Sí, desde Kipu o escribiéndonos. No hay permanencia ni penalidad; el servicio sigue hasta el final del semestre o del año que ya pagaste.",
+};
+const COBRO_MENSUAL = "¿Y si un mes no se pudo cobrar?";
+const COBRO_SEMESTRAL: [string, string] = ["¿Y si no se pudo cobrar la renovación?",
+  "Te avisamos por WhatsApp y correo. Si al 5 de enero o de julio sigue sin pagarse, no presentamos la declaración que vence ese mes y te lo decimos para que la hagas tú o pagues y la presentemos."];
+
 // En la app la tarjeta y la cancelación se gestionan por WhatsApp (sin el portal de Stripe)
 const EN_LA_APP: Record<string, string> = {
   "¿Puedo cancelar cuando quiera?":
     "Sí, escribiéndonos por WhatsApp. No hay permanencia ni penalidad; el servicio sigue hasta el final del periodo que ya pagaste.",
 };
 
-export function Preguntas() {
-  const preguntas = ES_APP_NATIVA
-    ? PREGUNTAS.map(([p, r]) => [p, EN_LA_APP[p] ?? r] as [string, string])
-    : PREGUNTAS;
+export function Preguntas({ semestral = false }: { semestral?: boolean }) {
+  const preguntas = PREGUNTAS.map(([p, r]): [string, string] => {
+    if (semestral && p === COBRO_MENSUAL) return COBRO_SEMESTRAL;
+    return [p, (ES_APP_NATIVA ? EN_LA_APP[p] : undefined) ?? (semestral ? SEMESTRAL[p] : undefined) ?? r];
+  });
   return <ListaPreguntas preguntas={preguntas} />;
 }

@@ -38,6 +38,20 @@ export const INCLUYE_AL_DIA = [
   "Respondemos al SRI por las declaraciones que presentamos",
 ];
 
+// Plan semestral (quien declara el IVA cada semestre; términos 6.0, sección 6): los límites son
+// por semestre. Pasadas las electrónicas, AL_DIA_COMPRAS_EXTRA por cada 100 más o fracción, una vez.
+export const AL_DIA_COMPRAS_SEMESTRE = 300;
+export const AL_DIA_FISICOS_SEMESTRE = 30;
+
+/** Kipu Al Día para quien declara cada semestre. La renta va siempre con el pago anual. */
+export const incluyeAlDiaSemestral = (anual: boolean) => [
+  anual ? "Declaramos tu IVA de los dos semestres del año" : "Declaramos tu IVA del semestre",
+  anual ? "Declaramos tu renta anual" : "Declaramos tu renta anual, desde tu segundo semestre seguido",
+  `Revisamos tus compras cada mes: hasta ${AL_DIA_COMPRAS_SEMESTRE} electrónicas y ${AL_DIA_FISICOS_SEMESTRE} en papel por semestre`,
+  "Te avisamos por WhatsApp cuánto pagar y hasta cuándo",
+  "Respondemos al SRI por las declaraciones que presentamos",
+];
+
 /** Kipu Al Día: el sistema que viene con el servicio. */
 export const SISTEMA_AL_DIA = [
   "Facturas sin límite",

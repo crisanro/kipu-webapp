@@ -8,7 +8,7 @@ import { ArrowLeft, Copy, ExternalLink, FileText, KeyRound, Loader2, MessageCirc
 import api from "@/lib/api";
 import { entrarModoContador, type ClienteParaAbrir } from "@/lib/modoContador";
 import { useAuthStore } from "@/store/auth.store";
-import { caja, campo, Etiqueta, fecha, nombreMes, ResumenHasta, Vence, type CompraMes, type Limites, type Yo } from "../_comun";
+import { caja, campo, Etiqueta, fecha, nombreMes, ResumenHasta, ServicioTermina, Vence, type CompraMes, type Limites, type Yo } from "../_comun";
 import { detalleError } from "@/lib/errores";
 import { enlaceWhatsAppA } from "@/lib/soporte";
 import { useCopiar } from "@/lib/useCopiar";
@@ -16,6 +16,7 @@ import { useModoSeguro } from "@/components/admin/ModoSeguro";
 
 interface Gestion {
   id: number; tipo: string; nombre: string; estado: string; vencimiento: string; dias: number;
+  servicio_termina?: string | null;   // canceló y termina antes del vencimiento
   resumen_hasta: string | null; dias_resumen: number | null;   // solo mientras falta mandar el resumen
   valor_a_pagar: number | null; resumen: string | null; resumen_enviado_at: string | null;
   numero_formulario: string | null; tiene_comprobante: boolean; presentado_at: string | null; contador: string | null;
@@ -90,6 +91,7 @@ function FilaGestion({ g, emisorId, horas, alCambiar }: {
         <Vence dias={g.dias} estado={g.estado} />
         <span className="text-xs text-sutil">vence {fecha(g.vencimiento)}</span>
         <ResumenHasta hasta={g.resumen_hasta} dias={g.dias_resumen} />
+        <ServicioTermina el={g.servicio_termina} />
       </div>
 
       {g.resumen_enviado_at && g.estado !== "PRESENTADO" && (
@@ -260,21 +262,32 @@ function VerClave({ emisorId, alVer, conModoSeguro }: {
 
 // ── Compras por mes frente a lo que cubre el precio ──────────────────────────
 function ComprasPorMes({ compras, limites }: { compras: CompraMes[]; limites: Limites }) {
+  const semestral = compras.some(m => m.semestral);
   return (
     <div className="rounded-xl p-5 space-y-2" style={caja}>
       <p className="font-semibold text-sm text-texto">Compras por mes</p>
+      {semestral ? (
+      <p className="text-xs text-sutil">
+        Plan semestral: el precio incluye {limites.compras_semestre} electrónicas y {limites.papel_semestre} en papel
+        por semestre (enero a junio y julio a diciembre), por fecha de emisión; las retenciones no cuentan. Cada 100
+        electrónicas más, o fracción, cuesta ${limites.ajuste} una sola vez por ese semestre, y cada una en papel, $
+        {limites.precio_papel.toFixed(2)}. Avísale el valor y espera su aprobación antes de preparar la declaración.
+      </p>
+      ) : (
       <p className="text-xs text-sutil">
         El precio incluye {limites.compras} electrónicas y {limites.papel} en papel al mes, por fecha de emisión
         (las retenciones no cuentan). En papel, desde la {limites.papel + 1} cada una cuesta $
         {limites.precio_papel.toFixed(2)}: avísale el valor antes de incluirlas. Si las electrónicas pasan dos
         meses seguidos, se le propone +${limites.ajuste} al mes por cada {limites.compras} más, con 30 días de aviso.
       </p>
+      )}
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs text-sutil">
             <th className="py-1 font-medium">Mes</th>
             <th className="py-1 font-medium">Electrónicas</th>
             <th className="py-1 font-medium">En papel</th>
+            {semestral && <th className="py-1 font-medium">En el semestre</th>}
             <th className="py-1 font-medium">Aparte</th>
           </tr>
         </thead>
@@ -282,14 +295,20 @@ function ComprasPorMes({ compras, limites }: { compras: CompraMes[]; limites: Li
           {compras.map(m => (
             <tr key={m.periodo} className="border-t border-borde">
               <td className="py-1.5 capitalize text-texto">{nombreMes(m.periodo, true)} {m.periodo.slice(0, 4)}</td>
-              <td className={m.pasa_compras ? "font-semibold text-alerta" : "text-tenue"}>{m.electronicas}/{limites.compras}</td>
-              <td className={m.papel_extra > 0 ? "font-semibold text-alerta" : "text-tenue"}>{m.papel}/{limites.papel}</td>
+              <td className={m.pasa_compras ? "font-semibold text-alerta" : "text-tenue"}>{m.electronicas}{!semestral && `/${limites.compras}`}</td>
+              <td className={m.papel_extra > 0 ? "font-semibold text-alerta" : "text-tenue"}>{m.papel}{!semestral && `/${limites.papel}`}</td>
+              {semestral && (
+                <td className="text-xs text-tenue">
+                  {m.electronicas_semestre ?? 0}/{limites.compras_semestre} · {m.papel_semestre ?? 0}/{limites.papel_semestre} en papel
+                </td>
+              )}
               <td className="py-1.5 text-xs text-tenue">
                 {m.papel_extra > 0 && <div>{m.papel_extra} en papel: ${m.cobro_papel.toFixed(2)}</div>}
-                {m.segundo_mes
+                {!!m.cobro_compras && <div>Compras de más: ${m.cobro_compras.toFixed(2)}</div>}
+                {semestral ? null : m.segundo_mes
                   ? <div className="font-semibold text-alerta">2.º mes seguido: proponer +${m.ajuste_mes} al mes</div>
                   : m.pasa_compras && <div>Primer mes sobre {limites.compras}: todavía no toca ajuste</div>}
-                {m.papel_extra === 0 && !m.pasa_compras && "—"}
+                {m.papel_extra === 0 && !(semestral ? m.cobro_compras : m.pasa_compras) && "—"}
               </td>
             </tr>
           ))}
