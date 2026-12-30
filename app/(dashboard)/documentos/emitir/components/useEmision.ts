@@ -17,7 +17,7 @@
 import { useCallback, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import api from "@/lib/api";
-import { anotarEnvio, claveParaEnviar, esPlanRequerido, esUsoJusto, mensajeErrorEmision } from "@/lib/emision";
+import { anotarEnvio, avisarEstadoSRI, claveParaEnviar, esPlanRequerido, esUsoJusto, mensajeErrorEmision } from "@/lib/emision";
 import { refrescarEmpresaActual } from "@/lib/empresa";
 import { refrescarFacturasGratis } from "@/components/uso-justo/ContadorGratis";
 
@@ -51,6 +51,7 @@ export function useEmision<R = any>() {
       });
       anotarEnvio(clave, tipo);
       refrescarFacturasGratis();   // el contador del plan gratis (si aplica) suma esta
+      avisarEstadoSRI(res.data);
       return res.data as T;
     } catch (err: unknown) {
       // Solo con un rechazo definitivo se usa otra clave; ante timeout, red, 5xx

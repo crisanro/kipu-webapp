@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
+import { EVENTO_ESTADO_SRI, type EstadoSRIAlEmitir } from "@/lib/emision";
 import { cn } from "@/components/ui/cn";
 import { textoAvisoPro } from "@/components/dashboard/AvisoPro";
 import { useAuthStore } from "@/store/auth.store";
@@ -52,24 +53,43 @@ const suscribirAncho = (cb: () => void) => {
 };
 const useEsCompu = () => useSyncExternalStore(suscribirAncho, () => window.matchMedia(MQ_COMPU).matches, () => true);
 
-// ── Estado del SRI (el backend detecta las caídas: app/services/sri_disponibilidad.py) ──
+// ── Estado del SRI ───────────────────────────────────────────────────────────
+// El backend detecta las caídas una sola vez para todos (app/services/sri_disponibilidad.py).
+// Aquí solo se lee: al abrir, cada 5 min, y en cada emisión (viene en su respuesta).
 type EstadoSRI = { ambientes: Record<string, { intermitencias: boolean }>; en_espera: number };
-const SRI_CADA_MS = 60_000;
+const SRI_CADA_MS = 5 * 60_000;
 
 function useEstadoSRI(): EstadoSRI | null {
   const [estado, setEstado] = useState<EstadoSRI | null>(null);
   useEffect(() => {
     let vivo = true;
+    let ultima = -Infinity;
     const cargar = () => {
       if (document.visibilityState !== "visible") return;
+      ultima = performance.now();
       api.get("/api/v1/app/dashboard/estado-sri")
         .then((r) => { if (vivo) setEstado(r.data); })
         .catch(() => {});   // si no se puede consultar, simplemente no se muestra
     };
+    // Al volver a la pestaña, solo si ya pasaron los 5 minutos
+    const alVolver = () => { if (performance.now() - ultima >= SRI_CADA_MS) cargar(); };
+    const alEmitir = (e: Event) => {
+      const { ambiente, intermitencias } = (e as CustomEvent<EstadoSRIAlEmitir>).detail;
+      setEstado((prev) => ({
+        en_espera:  prev?.en_espera ?? 0,
+        ambientes: { ...prev?.ambientes, [ambiente]: { intermitencias } },
+      }));
+    };
     cargar();
     const intervalo = setInterval(cargar, SRI_CADA_MS);
-    document.addEventListener("visibilitychange", cargar);
-    return () => { vivo = false; clearInterval(intervalo); document.removeEventListener("visibilitychange", cargar); };
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener(EVENTO_ESTADO_SRI, alEmitir);
+    return () => {
+      vivo = false;
+      clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener(EVENTO_ESTADO_SRI, alEmitir);
+    };
   }, []);
   return estado;
 }
