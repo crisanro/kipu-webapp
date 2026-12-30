@@ -5,7 +5,23 @@ import { dolares } from "@/lib/dinero";
 // y /al-dia (web y app: solo Al Día). Los montos nunca se escriben aquí: salen
 // del Price de Stripe vía backend (GET /suscripcion/precios, /al-dia/estado).
 
-export type Periodo = "MENSUAL" | "ANUAL";
+// Quien declara el IVA cada semestre tiene su propio Al Día: SEMESTRAL (un pago cada
+// 6 meses) en vez de MENSUAL, o ANUAL con otro precio (/al-dia/estado → semestral).
+export type Periodo = "MENSUAL" | "SEMESTRAL" | "ANUAL";
+
+/** "$X al mes", "$X cada 6 meses", "$X al año". */
+export const CADA_PERIODO: Record<Periodo, string> = {
+  MENSUAL: "al mes", SEMESTRAL: "cada 6 meses", ANUAL: "al año",
+};
+export const NOMBRE_PERIODO: Record<Periodo, string> = {
+  MENSUAL: "Mensual", SEMESTRAL: "Cada 6 meses", ANUAL: "Anual",
+};
+const MESES_PERIODO: Record<Periodo, number> = { MENSUAL: 1, SEMESTRAL: 6, ANUAL: 12 };
+
+/** "equivale a $13.33 al mes" (null en el mensual: ya es al mes). */
+export function equivaleAlMes(total: number, periodo: Periodo): string | null {
+  return periodo === "MENSUAL" ? null : `equivale a ${dolares(total / MESES_PERIODO[periodo])} al mes`;
+}
 
 export interface PrecioStripe {
   total:     number;          // lo que cobra Stripe, IVA incluido
@@ -18,6 +34,7 @@ export interface PrecioStripe {
 export interface PreciosPlan {
   MENSUAL: PrecioStripe | null;
   ANUAL:   PrecioStripe | null;
+  SEMESTRAL?: PrecioStripe | null;   // solo en el Al Día de quien declara cada semestre
 }
 
 // Precio de fundador de Al Día (términos 5.0): mientras queden cupos, el backend
@@ -60,7 +77,7 @@ export function AvisoFundador({ fundador, normal, periodo, className = "" }: {
           ? "Precio de fundador: queda solo 1 cupo"
           : `Precio de fundador: quedan solo ${fundador.quedan} cupos`}
       {despues !== null && despues > suyo.total
-        && ` · después ${dolares(despues)} ${periodo === "ANUAL" ? "al año" : "al mes"}`}
+        && ` · después ${dolares(despues)} ${CADA_PERIODO[periodo]}`}
       . Lo mantienes mientras sigas suscrito.
     </p>
   );
@@ -72,21 +89,22 @@ export function PrecioAntes({ antes, ahora }: { antes: number | null | undefined
   return <s className="text-lg font-semibold text-sutil">{dolares(antes)}</s>;
 }
 
-/** Cuánto se ahorra en un año pagando anual frente a 12 meses (null si falta un precio o no hay ahorro). */
+/** Cuánto se ahorra en un año pagando anual frente a 12 meses o 2 semestres (null si falta un precio o no hay ahorro). */
 export function ahorroAnual(p: PreciosPlan | null | undefined): number | null {
-  if (!p?.MENSUAL || !p?.ANUAL) return null;
-  const ahorro = Math.round((p.MENSUAL.total * 12 - p.ANUAL.total) * 100) / 100;
+  const porPartes = p?.SEMESTRAL ? p.SEMESTRAL.total * 2 : p?.MENSUAL ? p.MENSUAL.total * 12 : null;
+  if (porPartes === null || !p?.ANUAL) return null;
+  const ahorro = Math.round((porPartes - p.ANUAL.total) * 100) / 100;
   return ahorro > 0 ? ahorro : null;
 }
 
 /** El periodo pedido si se ofrece; si no, el que sí se ofrece. */
 export function periodoDisponible(p: PreciosPlan | null | undefined, pedido: Periodo): Periodo {
   if (!p || p[pedido]) return pedido;
-  const otro: Periodo = pedido === "MENSUAL" ? "ANUAL" : "MENSUAL";
+  const otro: Periodo = pedido !== "ANUAL" ? "ANUAL" : p.SEMESTRAL ? "SEMESTRAL" : "MENSUAL";
   return p[otro] ? otro : pedido;
 }
 
-export default function SelectorPeriodo({ valor, onCambio, precios, disponibles }: {
+export default function SelectorPeriodo({ valor, onCambio, precios, disponibles, corto = "MENSUAL" }: {
   valor:    Periodo;
   onCambio: (p: Periodo) => void;
   // Para apagar la opción que no se ofrece y mostrar el ahorro del anual. Si
@@ -94,13 +112,15 @@ export default function SelectorPeriodo({ valor, onCambio, precios, disponibles 
   precios:  PreciosPlan | null | undefined;
   // Con varias tarjetas (/planes): qué opciones ofrece alguna de ellas. Manda
   // sobre `precios` para apagar; `precios` queda solo para el ahorro.
-  disponibles?: Record<Periodo, boolean>;
+  disponibles?: Partial<Record<Periodo, boolean>>;
+  // La opción que no es anual: SEMESTRAL en el Al Día de quien declara cada semestre
+  corto?: "MENSUAL" | "SEMESTRAL";
 }) {
-  const conocidos = !!(precios?.MENSUAL || precios?.ANUAL);
+  const conocidos = !!(precios?.[corto] || precios?.ANUAL);
   const ahorro    = ahorroAnual(precios);
   const opciones: { id: Periodo; texto: string }[] = [
-    { id: "MENSUAL", texto: "Mensual" },
-    { id: "ANUAL",   texto: ahorro !== null ? `Anual · ahorras ${dolares(ahorro)}` : "Anual" },
+    { id: corto,   texto: NOMBRE_PERIODO[corto] },
+    { id: "ANUAL", texto: ahorro !== null ? `Anual · ahorras ${dolares(ahorro)}` : "Anual" },
   ];
 
   return (

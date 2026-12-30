@@ -449,9 +449,12 @@ export function ImpuestosEmpresa({ legal, onActualizar }: {
       await api.patch("/api/v1/app/emisor/config", { periodo_iva: nuevo });
       avisos.exito("Período guardado");
       onActualizar();
-    } catch {
+    } catch (e: unknown) {
       setPeriodoIva(anterior);
-      avisos.error("No se pudo guardar el período. Intenta de nuevo.");
+      // 400: tiene el plan semestral de Al Día y pasa a mensual; el backend dice qué hacer
+      const porDefecto = "No se pudo guardar el período. Intenta de nuevo.";
+      const rechazo = (e as { response?: { status?: number } })?.response?.status === 400;
+      avisos.error(rechazo ? detalleError(e, porDefecto) : porDefecto);
     } finally {
       setGuardandoPeriodo(false);
     }
