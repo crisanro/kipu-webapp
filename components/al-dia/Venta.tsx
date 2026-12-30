@@ -169,10 +169,11 @@ function useVentasMesPasado(enProduccion: boolean): Ventas | null {
 }
 
 // ── Encabezado ────────────────────────────────────────────────────────────────
-export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContratar, antes = null, aviso = null }: {
+export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContratar, antes = null, aviso = null, sinPrecio = false }: {
   precio: number | null; base?: number | null; periodo?: "MENSUAL" | "ANUAL"; onContratar: () => void;
   antes?: number | null;     // precio normal, tachado, si se cobra el de fundador
   aviso?: ReactNode;         // "Precio de fundador: quedan N de 20 cupos"
+  sinPrecio?: boolean;       // declara cada semestre: ni el precio ni los límites de hoy son los suyos
 }) {
   return (
     <CajaHero icono={<CalendarCheck size={18} />} nombre={ES_APP_NATIVA ? "Kipu Al Día · Tu contador" : "Kipu Al Día"}>
@@ -201,7 +202,7 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
         </>
       )}
       <div className="flex flex-wrap items-center gap-4 pt-1">
-        {precio !== null ? (
+        {sinPrecio ? null : precio !== null ? (
           <div>
             {antes !== null && antes > precio && (
               <s className="text-lg font-semibold mr-2 text-sutil">${antes.toFixed(2)}</s>
@@ -231,8 +232,10 @@ export function HeroAlDia({ precio, base = null, periodo = "MENSUAL", onContrata
       <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-texto">
         {[
           `IVA y renta presentados por ${ES_APP_NATIVA ? "tu contador" : "nosotros"}`,
-          `Hasta ${AL_DIA_COMPRAS_MES} compras electrónicas al mes`,
-          `${AL_DIA_FISICOS_MES} comprobantes en papel al mes`,
+          ...(sinPrecio ? [] : [
+            `Hasta ${AL_DIA_COMPRAS_MES} compras electrónicas al mes`,
+            `${AL_DIA_FISICOS_MES} comprobantes en papel al mes`,
+          ]),
         ].map((t) => (
           <li key={t} className="flex items-center gap-1.5">
             <CheckCircle2 size={14} className="shrink-0 text-exito" /> {t}

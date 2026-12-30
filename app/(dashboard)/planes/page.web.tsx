@@ -12,10 +12,11 @@ import SelectorPeriodo, {
 } from "@/components/SelectorPeriodo";
 import {
   CreditCard, Zap, RefreshCw,
-  CheckCircle2, AlertTriangle, TrendingDown, Star, ArrowRight, Info, CalendarCheck, MinusCircle, ShieldCheck
+  CheckCircle2, AlertTriangle, TrendingDown, Star, ArrowRight, Info, CalendarCheck, MessageCircle, MinusCircle, ShieldCheck
 } from "lucide-react";
 import { dosDecimales } from "@/lib/dinero";
 import { URL_TERMINOS } from "@/lib/config";
+import { enlaceWhatsAppSemestral } from "@/lib/soporte";
 import { INCLUYE_PRO, INCLUYE_AL_DIA, SISTEMA_AL_DIA, GRATIS_INCLUYE, GRATIS_NO_INCLUYE, alDiaNoAplica } from "@/lib/planes";
 import { Girando } from "@/components/ui/Esqueleto";
 
@@ -56,6 +57,7 @@ interface Precios {
 interface EstadoAlDia {
   disponible:         boolean;
   motivo_no_elegible: string | null;
+  semestral_en_preparacion?: boolean;   // declara cada semestre: aún no puede contratar
 }
 
 // GET /suscripcion/garantia: si puede pedir la devolución del 100% (primera compra en Kipu)
@@ -594,6 +596,7 @@ export default function PlanesPage() {
                   esAdmin={esAdmin}
                   tienePro={!!sub?.activa && !esAlDia}
                   noAplica={alDiaNoVa}
+                  ruc={empresa?.ruc}
                 />
               )}
               {verPro && (
@@ -912,10 +915,11 @@ function AhorroAnual({ precios }: { precios: PreciosPlan | null | undefined }) {
 
 // ── Tarjeta Kipu Al Día (la recomendada) ─────────────────────────────────────
 // Los términos y el pago están en /al-dia: aquí se presenta y se lleva allá.
-function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, enProduccion, esAdmin, tienePro, noAplica }: {
+function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, enProduccion, esAdmin, tienePro, noAplica, ruc }: {
   estado: EstadoAlDia | null; precios: PreciosPlan | null; fundador: OfertaFundador | null; periodo: Periodo;
   enProduccion: boolean; esAdmin: boolean; tienePro: boolean;
   noAplica: boolean;   // sociedad u obligado a llevar contabilidad (lib/planes.ts: alDiaNoAplica)
+  ruc: string | null | undefined;
 }) {
   // El mismo Mensual / Anual de arriba; si Al Día no se ofrece en ese, el otro
   const periodo = periodoDisponible(normales, pedido);
@@ -925,9 +929,14 @@ function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, en
   const base  = precios?.[periodo]?.base  ?? null;   // sin IVA (el backend lo saca con IVA_RATE del .env)
   const unidad = periodo === "ANUAL" ? "año" : "mes";
 
+  // Declara el IVA cada semestre: los precios de hoy no son para él, se le lleva a WhatsApp
+  const semestral = !noAplica && !!estado?.semestral_en_preparacion;
+
   // Por qué no se puede contratar (quien no aplica lo sabe primero; después, la producción, como en Pro)
   const bloqueo = noAplica
     ? estado?.motivo_no_elegible ?? "Kipu Al Día es solo para personas naturales no obligadas a llevar contabilidad."
+    : semestral
+    ? estado?.motivo_no_elegible ?? null
     : !enProduccion
     ? "Disponible solo en producción"
     : !esAdmin
@@ -968,6 +977,7 @@ function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, en
         <p className="text-sm font-semibold mb-2 text-texto">
           Tú facturas. Nosotros declaramos.
         </p>
+        {!semestral && <>
         {total !== null ? (
           <div className="flex items-baseline gap-2">
             {fundador?.precios?.[periodo] && <PrecioAntes antes={normales?.[periodo]?.total} ahora={total} />}
@@ -991,6 +1001,7 @@ function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, en
         <p className="text-xs mt-1 text-sutil">
           Tu precio no sube mientras sigas suscrito. Sin permanencia.
         </p>
+        </>}
       </div>
 
       <div className="space-y-2.5 mb-5 flex-1">
@@ -1014,7 +1025,21 @@ function TarjetaAlDia({ estado, precios: normales, fundador, periodo: pedido, en
         </p>
       </div>
 
-      {bloqueo ? (
+      {semestral ? (
+        <>
+          <a
+            href={enlaceWhatsAppSemestral(ruc)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-3 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all
+                       bg-[var(--kipu-accent)] hover:bg-[var(--kipu-accent-h)] active:scale-[0.98]"
+          >
+            <MessageCircle size={16} />
+            Escribir por WhatsApp
+          </a>
+          <p className="text-center text-xs mt-2 text-sutil">{bloqueo}</p>
+        </>
+      ) : bloqueo ? (
         <>
           <button
             type="button"

@@ -19,9 +19,10 @@ import SelectorPeriodo, {
 } from "@/components/SelectorPeriodo";
 import { ES_APP_NATIVA } from "@/lib/plataforma";
 import { alDiaNoAplica } from "@/lib/planes";
+import { refrescarEmpresaActual } from "@/lib/empresa";
 
 // Contacto de ventas (transferencia, cambio de plan): el mismo número configurado
-import { enlaceWhatsAppAlDia, enlaceWhatsAppSoporte } from "@/lib/soporte";
+import { enlaceWhatsAppAlDia, enlaceWhatsAppSemestral, enlaceWhatsAppSoporte } from "@/lib/soporte";
 import { detalleError } from "@/lib/errores";
 
 interface Estado {
@@ -31,6 +32,8 @@ interface Estado {
   es_fundador:          boolean;                 // ya paga con el precio de fundador
   precio_renta:         { total: number } | null;   // Kipu Renta (Stripe), para quien no llega a 6 meses
   motivo_no_elegible:   string | null;
+  semestral_en_preparacion?: boolean;            // declara cada semestre: aún no puede contratar
+  confirmar_periodo_iva?:    boolean;            // RIMPE Emprendedor marcado como mensual: se le pregunta
   version_terminos:     string;
   aceptado:             boolean;
   contratado:           boolean;
@@ -60,6 +63,9 @@ export default function KipuAlDiaPage() {
   const [cargando,  setCargando]  = useState(true);
   const [acepta,    setAcepta]    = useState(false);
   const [autoriza,  setAutoriza]  = useState(false);
+  // "¿Cada cuánto declaras el IVA?" (solo si el backend pide confirmarlo)
+  const [declara,   setDeclara]   = useState<"MENSUAL" | "SEMESTRAL" | null>(null);
+  const [guardandoIva, setGuardandoIva] = useState(false);
   const [enviando,  setEnviando]  = useState(false);
   const [error,     setError]     = useState("");
   // Mensual / Anual (anual por defecto). Desde /planes llega con ?periodo= (lo que eligió allá).
@@ -112,7 +118,24 @@ export default function KipuAlDiaPage() {
     return () => clearTimeout(t);
   }, [cargando, contratado]);
 
+  // Respondió que declara cada semestre: se guarda en la empresa y, al recargar, ve el aviso de su plan
+  const guardarSemestral = async () => {
+    setGuardandoIva(true);
+    setError("");
+    try {
+      await api.patch("/api/v1/app/emisor/config", { periodo_iva: "SEMESTRAL" });
+      await Promise.all([refrescarEmpresaActual(), cargar()]);
+    } catch (err: unknown) {
+      setError(detalleError(err, "No pudimos guardar cada cuánto declaras. Intenta de nuevo."));
+    } finally {
+      setGuardandoIva(false);
+    }
+  };
+
+  const faltaPeriodoIva = !!estado?.confirmar_periodo_iva && declara !== "MENSUAL";
+
   const contratar = async () => {
+    if (faltaPeriodoIva) return;
     // Quien ya aceptó (y volvió tras cancelar el pago) pasa directo al pago
     if (!terminos || !(estado?.aceptado || (acepta && autoriza))) return;
     setEnviando(true);
@@ -126,7 +149,9 @@ export default function KipuAlDiaPage() {
       // Siempre con el periodo explícito (sin cuerpo el backend asume mensual).
       // Desde la app, Stripe vuelve a /volver-a-la-app: el navegador interno
       // muestra la web, y las páginas web ofrecen planes (reglas de las tiendas)
-      const r = await api.post("/api/v1/app/al-dia/checkout", { periodo, desde_app: ES_APP_NATIVA });
+      const r = await api.post("/api/v1/app/al-dia/checkout", {
+        periodo, desde_app: ES_APP_NATIVA, declara_cada_mes: declara === "MENSUAL",
+      });
       // Web: el pago en esta pestaña (Stripe vuelve aquí). App: navegador dentro de
       // la app; al cerrarlo se vuelve a consultar si el pago entró
       await abrirExterno(r.data.checkout_url, { mismaPestana: true, alCerrar: () => void cargar() });
@@ -173,13 +198,25 @@ export default function KipuAlDiaPage() {
   const motivoNoAplica = estado?.motivo_no_elegible
     ?? "Kipu Al Día es solo para personas naturales no obligadas a llevar contabilidad.";
 
+  // Declara el IVA cada semestre: su plan está en preparación, se le lleva a WhatsApp
+  const semestral = !!estado?.semestral_en_preparacion;
+  const avisoSemestral = (
+    <div className="rounded-xl p-4 text-sm space-y-2 bg-superficie border border-borde text-tenue">
+      <p>{estado?.motivo_no_elegible}</p>
+      <a href={enlaceWhatsAppSemestral(empresa?.ruc)} target="_blank" rel="noopener noreferrer"
+         className="inline-flex items-center gap-1.5 font-medium text-acento">
+        <MessageCircle size={14} /> Escribir por WhatsApp
+      </a>
+    </div>
+  );
+
   // Elegibilidad, términos y pago (al final de la página de venta)
   const contratarBloque = (
     noAplica ? (
       <div className="rounded-xl p-4 text-sm" style={{ ...caja, color: "var(--kipu-muted)" }}>
         {motivoNoAplica}
       </div>
-    ) : !enProduccion ? (
+    ) : semestral ? avisoSemestral : !enProduccion ? (
       <div className="rounded-xl p-4 text-sm" style={{ ...caja, color: "var(--kipu-muted)" }}>
         Podrás contratarlo cuando tu empresa esté en producción. Mientras tanto, revisa cómo funciona
         o escríbenos por WhatsApp si tienes dudas.
@@ -207,6 +244,33 @@ export default function KipuAlDiaPage() {
       </div>
     ) : terminos && (
       <div className="rounded-xl p-5 space-y-4" style={caja}>
+        {estado?.confirmar_periodo_iva && (
+          <fieldset className="space-y-2">
+            <legend className="font-semibold text-texto">¿Declaras el IVA cada mes o cada semestre?</legend>
+            <p className="text-xs text-tenue">
+              Eres RIMPE Emprendedor y tu empresa está marcada como mensual. Si no estás seguro, revísalo en tu RUC.
+            </p>
+            {([["MENSUAL", "Cada mes"], ["SEMESTRAL", "Cada semestre (en enero y julio)"]] as const).map(([valor, texto]) => (
+              <label key={valor} className="flex items-center gap-2.5 text-sm cursor-pointer text-texto">
+                <input type="radio" name="declara-iva" checked={declara === valor} disabled={guardandoIva}
+                       onChange={() => setDeclara(valor)} className="w-4 h-4 accent-acento" />
+                {texto}
+              </label>
+            ))}
+            {declara === "SEMESTRAL" && (
+              <div className="space-y-2 pt-1">
+                <p className="text-xs text-tenue">
+                  Lo guardaremos en tu empresa: tus reportes y recordatorios de IVA serán semestrales.
+                </p>
+                <button type="button" onClick={guardarSemestral} disabled={guardandoIva}
+                        className="px-4 py-2 rounded-lg text-white font-semibold text-sm inline-flex items-center gap-2 disabled:opacity-50 bg-acento">
+                  {guardandoIva && <Loader2 size={14} className="animate-spin" />} Guardar y continuar
+                </button>
+              </div>
+            )}
+          </fieldset>
+        )}
+        {declara !== "SEMESTRAL" && <>
         <div className="flex items-center gap-2">
           <ShieldCheck className="text-acento" size={18} />
           <p className="font-semibold text-texto">Términos del servicio</p>
@@ -269,11 +333,12 @@ export default function KipuAlDiaPage() {
         <button
           type="button"
           onClick={contratar}
-          disabled={enviando || !(estado?.aceptado || (acepta && autoriza))}
+          disabled={enviando || faltaPeriodoIva || !(estado?.aceptado || (acepta && autoriza))}
           className="w-full py-3 rounded-lg text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 bg-acento"
         >
           {enviando
             ? <><Loader2 size={16} className="animate-spin" /> Abriendo el pago...</>
+            : faltaPeriodoIva ? "Primero dinos cada cuánto declaras el IVA"
             : precio !== null ? `Contratar por $${precio.toFixed(2)} ${unidad}` : "Continuar al pago"}
         </button>
         <p className="text-xs text-center text-sutil">
@@ -284,6 +349,7 @@ export default function KipuAlDiaPage() {
             Escríbenos
           </a>.
         </p>
+        </>}
       </div>
     )
   );
@@ -325,7 +391,8 @@ export default function KipuAlDiaPage() {
             </SoloWeb>
           </div>
         )}
-        <HeroAlDia precio={precio} base={base} periodo={periodo} onContratar={irAContratar}
+        {semestral && avisoSemestral}
+        <HeroAlDia sinPrecio={semestral} precio={precio} base={base} periodo={periodo} onContratar={irAContratar}
                    antes={estado?.fundador?.precios?.[periodo] ? precioNormal : null} aviso={avisoFundador} />
         <DemoAlDia ruc={empresa?.ruc} semestral={empresa?.periodo_iva === "SEMESTRAL"} enProduccion={enProduccion} />
         <ComoFunciona />
