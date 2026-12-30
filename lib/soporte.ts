@@ -78,6 +78,12 @@ export function enlaceWhatsAppA(telefono: string | null | undefined, texto?: str
 /** Enlace al WhatsApp de soporte con el mensaje ya escrito. */
 export const enlaceWhatsAppSoporte = (texto: string): string => enlaceWhatsAppA(WHATSAPP_SOPORTE, texto);
 
+/** Declara el IVA cada semestre: su plan de Kipu Al Día está en preparación (/al-dia y /planes). */
+export function enlaceWhatsAppSemestral(ruc: string | null | undefined): string {
+  return enlaceWhatsAppSoporte(
+    `Hola, declaro el IVA cada semestre y me interesa Kipu Al Día.${ruc ? `\nRUC: ${ruc}` : ""}`);
+}
+
 /**
  * WhatsApp para una falla que bloquea (para todos, sin importar el plan).
  * `problema` es el mensaje ya escrito; se le agrega el correo si se conoce.
