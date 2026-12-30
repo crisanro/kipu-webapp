@@ -27,7 +27,7 @@ interface AuditEntry {
 // =============================================================================
 // CONSTANTES
 // =============================================================================
-const ACCIONES  = ["CREATE", "UPDATE", "DELETE", "ANULAR", "REVOKE", "INVITE", "ACTIVATE"] as const;
+const ACCIONES  = ["CREATE", "UPDATE", "DELETE", "ANULAR", "REVOKE", "INVITE", "ACTIVATE", "REJECT"] as const;
 const ENTIDADES = [
   "documento", "doc_recibido", "cliente", "producto", "cuenta",
   "establecimiento", "punto_emision", "firma", "config",
@@ -40,6 +40,7 @@ const ACCION_STYLE: Record<string, { color: string; bg: string }> = {
   DELETE:   { color: "var(--kipu-danger)",  bg: "color-mix(in srgb, var(--kipu-danger) 12%, transparent)" },
   ANULAR:   { color: "var(--kipu-warning)", bg: "color-mix(in srgb, var(--kipu-warning) 12%, transparent)" },
   REVOKE:   { color: "var(--kipu-danger)",  bg: "color-mix(in srgb, var(--kipu-danger) 12%, transparent)" },
+  REJECT:   { color: "var(--kipu-danger)",  bg: "color-mix(in srgb, var(--kipu-danger) 12%, transparent)" },
   INVITE:   { color: "var(--kipu-info)",             bg: "color-mix(in srgb, var(--kipu-info) 12%, transparent)" },
   ACTIVATE: { color: "var(--kipu-success)", bg: "color-mix(in srgb, var(--kipu-success) 12%, transparent)" },
 };
