@@ -202,7 +202,7 @@ export default function Checklist({ health, compact = false, onUpdate }: Props) 
       abierta={showFirmaModal}
       onCerrar={cerrarFirmaModal}
       titulo={<span className="inline-flex items-center gap-2"><Shield size={18} className="text-acento" /> Subir firma electrónica</span>}
-      descripcion="Certificado .p12 del BCE o SecurityData"
+      descripcion="El archivo .p12 de cualquier entidad autorizada en Ecuador"
       tamano="sm"
       cerrable={!firmaUploading}
       pie={<>
