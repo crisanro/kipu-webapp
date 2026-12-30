@@ -38,6 +38,9 @@ const CONSEJO_FIRMA: Record<string, string> = {
     "Que la escriba igual que se la dio su proveedor, con mayúsculas y minúsculas. Si no la recuerda, el proveedor debe darle otra firma.",
   "no se pudo abrir":
     "El archivo está dañado o no es la firma. Que lo descargue de nuevo de su proveedor. Si sigue igual, revisa la consola del firmador.",
+  "no es una firma":
+    "No es la contraseña: eligió otro archivo (entre paréntesis dice cuál). Si está comprimido, que suba el .p12 de adentro; si no, que lo descargue de nuevo de su proveedor.",
+  "archivo incompleto": "No es la contraseña: el archivo se cortó al descargarlo o enviarlo. Que lo descargue de nuevo de su proveedor.",
   "el certificado no trae RUC":
     "Su firma solo tiene la cédula. Antes de que pida otra, revisa la consola del firmador por si el RUC está en otro campo.",
   "es de otro RUC": "La firma es de otra persona o empresa. Debe subir la del RUC de esta empresa.",
@@ -49,6 +52,9 @@ const CONSEJO_FIRMA: Record<string, string> = {
   "pesa más de 1 MB": "Una firma pesa pocos KB: está eligiendo otro archivo.",
   "el firmador no respondió": "No es culpa del cliente: el firmador estaba caído. Revísalo en Dokploy y que vuelva a intentar.",
 };
+
+// "no es una firma (zip)" → el consejo de "no es una firma"
+const consejoFirma = (motivo?: string | null) => CONSEJO_FIRMA[(motivo ?? "").replace(/ \(.*\)$/, "")];
 
 const fmtFecha = (iso?: string | null) =>
   iso
@@ -527,8 +533,8 @@ export default function AdminSoportePage() {
                           </span>
                           <span className="shrink-0 text-sutil">{fmtFechaHora(f.created_at)}</span>
                         </div>
-                        {rechazada && CONSEJO_FIRMA[f.motivo] && (
-                          <p className="text-xs text-texto">{CONSEJO_FIRMA[f.motivo]}</p>
+                        {rechazada && consejoFirma(f.motivo) && (
+                          <p className="text-xs text-texto">{consejoFirma(f.motivo)}</p>
                         )}
                         <p className="text-[11px] break-words text-sutil">
                           {[f.empresa ?? "Recuperando un RUC", f.ruc, f.entidad, f.usuario].filter(Boolean).join(" · ")}
