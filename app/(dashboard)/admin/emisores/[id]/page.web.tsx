@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useConfirmar } from "@/components/ui/Confirmar";
 import { useAvisos } from "@/components/ui/Avisos";
-import { useState, useEffect } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { hoyEC } from "@/lib/fecha";
@@ -10,7 +10,7 @@ import {
   ArrowLeft, Building2, CreditCard, FileText, Users,
   Plus, CheckCircle2, Clock, AlertTriangle,
   XCircle, Send, RefreshCw, Banknote, ShieldCheck,
-  ShieldOff, CalendarClock, Receipt,
+  ShieldOff, CalendarClock, Receipt, History,
 } from "lucide-react";
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
@@ -51,7 +51,131 @@ const DOC_CONFIG: Record<string, { label: string; color: string; bg: string; ico
   PENDIENTE:  { label: "Pendiente",  color: "var(--kipu-subtle)",  bg: "color-mix(in srgb, var(--kipu-text) 10%, transparent)",  icon: Clock },
 };
 
-type Tab = "overview" | "suscripcion" | "documentos" | "usuarios" | "creditos" | "notificar";
+type Tab = "overview" | "suscripcion" | "documentos" | "usuarios" | "actividad" | "creditos" | "notificar";
+
+// ── Actividad: la auditoría de la empresa ───────────────────────────────────
+interface Accion {
+  id: string; accion: string; entidad: string; entidad_id: string | null;
+  detalle: Record<string, unknown> | null; ip: string | null; created_at: string;
+  usuario_email: string | null; usuario_nombre: string | null; del_equipo: boolean;
+}
+const ACCION_CONFIG: Record<string, { label: string; clase: string }> = {
+  CREATE:   { label: "Creó",      clase: "text-exito" },
+  UPDATE:   { label: "Cambió",    clase: "text-acento" },
+  DELETE:   { label: "Borró",     clase: "text-peligro" },
+  ANULAR:   { label: "Anuló",     clase: "text-alerta" },
+  REVOKE:   { label: "Revocó",    clase: "text-peligro" },
+  REJECT:   { label: "Rechazado", clase: "text-peligro" },
+  INVITE:   { label: "Invitó",    clase: "text-info" },
+  ACTIVATE: { label: "Activó",    clase: "text-exito" },
+  RECLAIM:  { label: "Recuperó",  clase: "text-alerta" },
+};
+const ENTIDADES: Record<string, string> = {
+  firma: "Firma", documento: "Documento emitido", doc_recibido: "Documento recibido",
+  proforma: "Proforma", cliente: "Cliente", producto: "Producto", cuenta: "Cuenta",
+  cobro: "Cobro en línea", declaracion: "Declaración", suscripcion: "Suscripción", creditos: "Créditos API",
+  usuario: "Usuario", api_key: "API key", config: "Configuración", logo: "Logo", empresa: "Empresa",
+  establecimiento: "Establecimiento", punto_emision: "Punto de emisión",
+  asignacion_al_dia: "Asignación de contador", gestion_al_dia: "Gestión de Al Día",
+  devolucion_plan: "Devolución de plan", factura_stripe: "Factura de Stripe",
+};
+const ACCIONES_POR_PAGINA = 30;
+const fmtHora = (iso: string) => new Date(iso).toLocaleString("es-EC", {
+  timeZone: "America/Guayaquil", day: "2-digit", month: "short", year: "numeric",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+});
+const enTexto = (v: unknown) => v !== null && typeof v === "object" ? JSON.stringify(v) : String(v ?? "—");
+
+/** Se monta al abrir la pestaña: solo entonces consulta. */
+function Actividad({ emisorId }: { emisorId: string }) {
+  const [entidad,  setEntidad]  = useState("");
+  const [items,    setItems]    = useState<Accion[]>([]);
+  const [hayMas,   setHayMas]   = useState(false);
+  const [cargando, setCargando] = useState(true);
+  const [error,    setError]    = useState("");
+  const pedidoRef = useRef(0);   // descarta la respuesta de un filtro anterior
+
+  const pedir = useCallback(async (offset: number) => {
+    const pedido = ++pedidoRef.current;
+    try {
+      const res = await api.get(`/api/v1/admin/panel/emisores/${emisorId}/actividad`, {
+        params: { limit: ACCIONES_POR_PAGINA, offset, entidad: entidad || undefined },
+      });
+      if (pedido !== pedidoRef.current) return;
+      const nuevas: Accion[] = res.data.data ?? [];
+      // Si entró una acción nueva entre páginas, la última se repite: no se muestra dos veces
+      setItems((antes) => offset === 0 ? nuevas
+        : [...antes, ...nuevas.filter((n) => !antes.some((a) => a.id === n.id))]);
+      setHayMas(!!res.data.hay_mas);
+    } catch (e: unknown) {
+      if (pedido === pedidoRef.current) setError(detalleError(e, "No se pudo cargar la actividad."));
+    } finally {
+      if (pedido === pedidoRef.current) setCargando(false);
+    }
+  }, [emisorId, entidad]);
+
+  useEffect(() => { pedir(0); }, [pedir]);
+
+  const empezar = () => { setCargando(true); setError(""); };
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-borde bg-superficie">
+      <div className="flex flex-wrap items-center gap-2 border-b border-borde px-4 py-3">
+        <h2 className="flex-1 text-xs font-semibold uppercase tracking-wide text-sutil">Actividad</h2>
+        <select aria-label="Tipo de acción" value={entidad}
+                onChange={(e) => { empezar(); setItems([]); setHayMas(false); setEntidad(e.target.value); }}
+                className="rounded-lg border border-borde bg-fondo px-3 py-1.5 text-sm text-texto outline-none">
+          <option value="">Todo</option>
+          {Object.entries(ENTIDADES).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}
+        </select>
+        <button type="button" aria-label="Actualizar" onClick={() => { empezar(); pedir(0); }} disabled={cargando}
+                className="rounded-lg border border-borde p-2 text-sutil transition-colors enabled:hover:text-texto disabled:opacity-40">
+          {cargando ? <Girando /> : <RefreshCw size={14} aria-hidden />}
+        </button>
+      </div>
+
+      {items.length === 0 && !error && (
+        <p className="py-8 text-center text-sm text-sutil">{cargando ? "Cargando…" : "Sin actividad registrada."}</p>
+      )}
+      {items.map((a) => {
+        const cfg     = ACCION_CONFIG[a.accion] ?? { label: a.accion, clase: "text-sutil" };
+        const detalle = Object.entries(a.detalle ?? {}).filter(([, v]) => v !== null && v !== "");
+        return (
+          <details key={a.id} className="border-b border-borde last:border-b-0">
+            <summary className="cursor-pointer px-4 py-3 transition-colors hover:bg-fondo">
+              <span className="text-sm text-texto">
+                <span className={`font-medium ${cfg.clase}`}>{cfg.label}</span>
+                {" · "}{ENTIDADES[a.entidad] ?? a.entidad}
+              </span>
+              <span className="mt-0.5 block break-words text-xs text-sutil">
+                {fmtHora(a.created_at)} · {a.usuario_nombre || a.usuario_email || "Kipu (automático) o API"}
+                {a.del_equipo && <span className="text-acento"> · equipo de Kipu</span>}
+              </span>
+            </summary>
+            <dl className="grid gap-x-3 gap-y-1 bg-fondo px-4 py-3 text-xs sm:grid-cols-[150px_1fr]">
+              {([["Correo", a.usuario_email], ["IP", a.ip], ["ID", a.entidad_id], ...detalle] as [string, unknown][])
+                .filter(([, v]) => v !== null)
+                .map(([k, v], i) => (
+                  <Fragment key={i}>
+                    <dt className="text-sutil">{k}</dt>
+                    <dd className="break-words text-texto">{enTexto(v)}</dd>
+                  </Fragment>
+                ))}
+            </dl>
+          </details>
+        );
+      })}
+
+      {error && <p className="px-4 py-3 text-sm text-peligro">{error}</p>}
+      {hayMas && (
+        <button type="button" onClick={() => { empezar(); pedir(items.length); }} disabled={cargando}
+                className="w-full border-t border-borde px-4 py-3 text-sm font-medium text-acento transition-colors enabled:hover:bg-fondo disabled:opacity-40">
+          {cargando ? "Cargando…" : "Ver más"}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function AdminEmisorDetallePage() {
   const confirmar = useConfirmar();
@@ -372,6 +496,7 @@ export default function AdminEmisorDetallePage() {
           { key: "suscripcion", label: "Suscripción",  icon: CalendarClock },
           { key: "documentos",  label: "Documentos",   icon: FileText    },
           { key: "usuarios",    label: "Usuarios",     icon: Users       },
+          { key: "actividad",   label: "Actividad",    icon: History     },
           { key: "creditos",    label: "Créditos API", icon: CreditCard  },
           { key: "notificar",   label: "Notificar",    icon: Send        },
         ] as const).map(({ key, label, icon: Icon }) => {
@@ -983,6 +1108,9 @@ export default function AdminEmisorDetallePage() {
           )}
         </div>
       )}
+
+      {/* ── Tab: Actividad ──────────────────────────────────────────────────── */}
+      {tab === "actividad" && <Actividad emisorId={String(id)} />}
 
       {/* ── Tab: Créditos API ───────────────────────────────────────────────── */}
       {tab === "creditos" && (
