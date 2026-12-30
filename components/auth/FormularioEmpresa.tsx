@@ -65,16 +65,22 @@ export type DatosEmpresa = {
   obligado_contabilidad: string; contribuyente_especial: string;
   descripcion_negocio: string;   // opcional: contexto para clasificar las compras
   regimen_rimpe: string;         // leyenda RIMPE, GENERAL o "" (sin elegir); se envía "" si es general
+  periodo_iva: string;           // MENSUAL, SEMESTRAL o "" (no se le pregunta, o sin elegir)
   agente_retencion: string;      // número de resolución (opcional)
 };
 
 // Leyendas del XML (contribuyenteRimpe): las mismas de Configuración (TabEmpresa)
 const GENERAL         = "GENERAL";
+const EMPRENDEDOR     = "CONTRIBUYENTE RÉGIMEN RIMPE";
 const NEGOCIO_POPULAR = "CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE";
 const REGIMEN_OPCIONES = [
   { valor: GENERAL,                       etiqueta: "General" },
-  { valor: "CONTRIBUYENTE RÉGIMEN RIMPE", etiqueta: "RIMPE emprendedor" },
+  { valor: EMPRENDEDOR,                   etiqueta: "RIMPE emprendedor" },
   { valor: NEGOCIO_POPULAR,               etiqueta: "RIMPE negocio popular" },
+];
+const PERIODOS_IVA = [
+  { valor: "MENSUAL",   etiqueta: "Cada mes" },
+  { valor: "SEMESTRAL", etiqueta: "Cada semestre" },
 ];
 
 /** Código del establecimiento con el que nace la empresa (el backend lo decide igual). */
@@ -118,6 +124,7 @@ export default function FormularioEmpresa({ onCreada, pie }: {
     contribuyente_especial: "",
     descripcion_negocio:    "",
     regimen_rimpe:          GENERAL,
+    periodo_iva:            "",
     agente_retencion:       "",
   });
 
@@ -133,10 +140,14 @@ export default function FormularioEmpresa({ onCreada, pie }: {
   const regimenes = tipo && tipo !== "PERSONA NATURAL"
     ? REGIMEN_OPCIONES.filter(o => o.valor !== NEGOCIO_POPULAR)
     : REGIMEN_OPCIONES;
+  // El RIMPE emprendedor suele declarar el IVA cada semestre: se le pregunta. El obligado a
+  // llevar contabilidad va mensual, como en Configuración (TabEmpresa)
+  const preguntaIva = form.regimen_rimpe === EMPRENDEDOR && form.obligado_contabilidad !== "SI";
   // Lo que se envía: el régimen general va sin leyenda RIMPE
   const datosEnvio: DatosEmpresa = {
     ...form,
     regimen_rimpe: form.regimen_rimpe === GENERAL ? "" : form.regimen_rimpe,
+    periodo_iva:   preguntaIva ? form.periodo_iva : "",
   };
 
   const rucValido = form.ruc.length === 13 && /^\d+$/.test(form.ruc) && form.ruc.endsWith("001");
@@ -191,6 +202,7 @@ export default function FormularioEmpresa({ onCreada, pie }: {
     if (!form.direccion_matriz.trim()) { setError("La dirección es obligatoria."); return false; }
     if (form.direccion_matriz.trim().length < 5) { setError("La dirección debe tener al menos 5 caracteres."); return false; }
     if (!regimenes.some(o => o.valor === form.regimen_rimpe)) { setError("Elige tu régimen tributario."); return false; }
+    if (preguntaIva && !form.periodo_iva) { setError("Elige si declaras el IVA cada mes o cada semestre."); return false; }
     return true;
   };
 
@@ -270,8 +282,8 @@ export default function FormularioEmpresa({ onCreada, pie }: {
                   placeholder="0000000000001"
                   onChange={(e) => {
                     const val = e.target.value.replace(/\D/g, "");
-                    // Otro RUC: lo elegido para el anterior (régimen, resolución) no aplica
-                    if (val !== form.ruc) setForm(f => ({ ...f, regimen_rimpe: GENERAL, agente_retencion: "" }));
+                    // Otro RUC: lo elegido para el anterior (régimen, IVA, resolución) no aplica
+                    if (val !== form.ruc) setForm(f => ({ ...f, regimen_rimpe: GENERAL, periodo_iva: "", agente_retencion: "" }));
                     cambiar("ruc", val);
                     setLookupMsg("");
                     // Autobúsqueda al completar un RUC válido (una sola vez por valor)
@@ -361,6 +373,23 @@ export default function FormularioEmpresa({ onCreada, pie }: {
               </p>
             </div>
 
+            {preguntaIva && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-tenue tactil:text-sm">¿Declaras el IVA cada mes o cada semestre?</p>
+                <ChipsFiltro
+                  etiqueta="Cada cuánto declaras el IVA"
+                  className="flex-wrap"
+                  opciones={PERIODOS_IVA}
+                  valor={form.periodo_iva}
+                  onCambio={(v) => cambiar("periodo_iva", v)}
+                />
+                <p className="text-xs text-sutil">
+                  Con esto te recordamos tus fechas. Si no estás seguro, revísalo en tu RUC; después
+                  lo puedes cambiar en Configuración.
+                </p>
+              </div>
+            )}
+
             <Campo etiqueta="Contribuyente especial (Nro.)" opcional
               ayuda={esEspecial && !form.contribuyente_especial.trim()
                 ? "Según nuestro registro del SRI eres contribuyente especial: escribe el número de tu resolución."
@@ -420,6 +449,8 @@ export default function FormularioEmpresa({ onCreada, pie }: {
                   ...(form.contribuyente_especial
                     ? [{ label: "Contribuyente especial", value: form.contribuyente_especial }] : []),
                   { label: "Régimen", value: REGIMEN_OPCIONES.find(o => o.valor === form.regimen_rimpe)?.etiqueta ?? "—" },
+                  ...(datosEnvio.periodo_iva
+                    ? [{ label: "Declaras el IVA", value: PERIODOS_IVA.find(o => o.valor === datosEnvio.periodo_iva)?.etiqueta ?? "—" }] : []),
                   ...(datosEnvio.agente_retencion
                     ? [{ label: "Agente de retención", value: `Resolución ${datosEnvio.agente_retencion}` }] : []),
                   ...(form.descripcion_negocio.trim()
