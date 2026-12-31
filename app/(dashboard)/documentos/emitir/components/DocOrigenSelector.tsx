@@ -19,6 +19,7 @@ import { Campo, Entrada } from "@/components/ui/Campo";
 import { cn } from "@/components/ui/cn";
 import { dosDecimales, r2 } from "@/lib/dinero";
 import { opcionesTipoId, TECLADO_ID } from "@/lib/identificacion";
+import { FACTURA_EN_ESPERA } from "../../ver/components/detalle/utils";
 
 export interface DocOrigenKipu {
   id:             string;
@@ -74,6 +75,8 @@ interface Props {
   conCompra?: boolean;
   /** Buscar entre los emitidos de prueba (guía de remisión: no mezcla pruebas y producción). */
   sandbox?: boolean;
+  /** Ofrecer también los que esperan al SRI (guía de remisión). */
+  conEnEspera?: boolean;
   /** Si viene, un número corto ("123") o completo carga ese documento directo (Enter o el botón). */
   onNumero?: (numero: string) => void;
 }
@@ -250,6 +253,7 @@ export default function DocOrigenSelector({
   externoNoDisponible,
   conCompra = false,
   sandbox = false,
+  conEnEspera = false,
   onNumero,
 }: Props) {
   const [query,    setQuery]    = useState("");
@@ -268,7 +272,7 @@ export default function DocOrigenSelector({
     const tipoParam = tiposPermitidos.length > 0 ? `&tipo_doc=${tiposPermitidos.join(",")}` : "";
     const qParam = q ? `&q=${encodeURIComponent(q)}` : "";
     return tabla === "emitidos"
-      ? `/api/v1/app/documentos?estado_sri=AUTORIZADO${tipoParam}${qParam}&limit=${limit}${sandbox ? "&sandbox=true" : ""}`
+      ? `/api/v1/app/documentos?estado_sri=${conEnEspera ? ["AUTORIZADO", ...FACTURA_EN_ESPERA].join(",") : "AUTORIZADO"}${tipoParam}${qParam}&limit=${limit}${sandbox ? "&sandbox=true" : ""}`
       : `/api/v1/app/recibidos?limit=${limit}${qParam}`;
   };
   const filtrar = (rows: FilaApi[]) => rows.filter((d) =>
@@ -421,7 +425,7 @@ export default function DocOrigenSelector({
               <ListaDocs docs={results} onElegir={seleccionar} />
             ) : !loading && (
               <p className="px-1 text-xs text-sutil">
-                No está en Kipu (solo aparecen los autorizados).
+                {conEnEspera ? "No está en Kipu." : "No está en Kipu (solo aparecen los autorizados)."}
                 {!externoNoDisponible && " Puedes ingresarlo a mano."}
               </p>
             )
@@ -594,6 +598,7 @@ function ListaDocs({ docs, onElegir }: { docs: DocOrigenKipu[]; onElegir: (d: Do
             <span className="shrink-0 text-right">
               <span className="block text-sm font-semibold tabular-nums text-texto">${dosDecimales(d.importe_total)}</span>
               <span className="block text-xs text-sutil">{d.fecha_emision}</span>
+              {FACTURA_EN_ESPERA.includes(d.estado_sri) && <span className="block text-xs text-alerta-texto">Espera al SRI</span>}
             </span>
           </button>
         </li>

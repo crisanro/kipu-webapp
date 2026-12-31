@@ -139,6 +139,14 @@ export function extraerMensajesSRI(mensajes_sri: any): any[] {
   return [];
 }
 
+/** Factura firmada que espera al SRI: su guía de remisión ya se puede hacer (se envía después de ella). */
+export const FACTURA_EN_ESPERA = ["FIRMADO", "RECIBIDA", "EN_REVISION"];
+
+/** Kipu no llegó a enviar el comprobante (guía cuya factura fue rechazada): no es una respuesta del SRI. */
+export function noSeEnvio(mensajes_sri: unknown): boolean {
+  return extraerMensajesSRI(mensajes_sri).some((m) => m?.identificador === "KIPU");
+}
+
 /** Detecta si el comprobante fue emitido a Consumidor Final */
 export function esConsumidorFinal(datos: any): boolean {
   const info = datos?.infoFactura || datos?.infoLiquidacionCompra || {};
