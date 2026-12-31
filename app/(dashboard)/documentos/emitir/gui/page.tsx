@@ -61,7 +61,8 @@ interface Preparada {
 interface OpcionFactura { id: string; numero_doc: string; fecha_emision: string; importe_total: number; cliente: string }
 
 // ── Formulario ────────────────────────────────────────────────────────────────
-interface ItemGuia { n: number; codigo: string; descripcion: string; cantidad: string; /** null: sin factura */ enFactura: number | null }
+interface ItemGuia { n: number; codigo: string; descripcion: string; cantidad: string; /** null: sin factura */ enFactura: number | null;
+  /** No está en el catálogo: se escribe en su fila. */ aMano?: boolean }
 interface Formulario {
   placa: string;
   transpTipo: string; transpId: string; transpNombre: string; conductor: string;
@@ -141,6 +142,7 @@ function queFalta(f: Formulario, p: Preparada): string | null {
   if (f.inicio < hoyEC()) return "El traslado no puede empezar antes de hoy.";
   if (f.fin < f.inicio) return "La fecha de fin no puede ser anterior a la de inicio.";
   if (f.items.length === 0) return "La guía necesita al menos un producto.";
+  if (f.items.some(i => !i.descripcion.trim())) return "Escribe el nombre del producto o quita la fila vacía.";
   const mala = f.items.find(i => !(cantidadDe(i.cantidad) > 0));
   if (mala) return `Revisa la cantidad de «${mala.descripcion}»: debe ser mayor a 0.`;
   return null;
@@ -266,12 +268,15 @@ export default function NuevaGuiaPage() {
     email: "email" in c ? c.email ?? "" : undefined,
   });
   const recibeNadie = () => recibe({ tipo: "04", id: "", nombre: "", email: "" });
+  /** Sin código: uno que no está en el catálogo (vacío: se escribe en la fila). */
   const agregarProducto = (codigo: string, descripcion: string) => {
     const items = f?.items ?? [];
     const ya    = codigo ? items.find(i => i.codigo === codigo) : undefined;
+    const n     = Math.max(-1, ...items.map(i => i.n)) + 1;
+    if (!descripcion) setTimeout(() => document.getElementById(`guia-producto-${n}`)?.focus(), 50);
     cambiar({ items: ya
       ? items.map(i => (i === ya ? { ...i, cantidad: String(cantidadDe(i.cantidad) + 1) } : i))
-      : [...items, { n: Math.max(-1, ...items.map(i => i.n)) + 1, codigo, descripcion, cantidad: "1", enFactura: null }] });
+      : [...items, { n, codigo, descripcion, cantidad: "1", enFactura: null, aMano: !codigo }] });
   };
 
   // ── Nombre por cédula o RUC ─────────────────────────────────────────────────
@@ -373,7 +378,7 @@ export default function NuevaGuiaPage() {
           tipo_id: f.destTipo, identificacion: f.destId.trim(), nombre: f.destNombre.trim(),
           direccion: f.destDireccion.trim(), email: f.destEmail?.trim(),
         },
-        items: f.items.map(i => ({ codigo: i.codigo || undefined, descripcion: i.descripcion, cantidad: cantidadDe(i.cantidad) })),
+        items: f.items.map(i => ({ codigo: i.codigo || undefined, descripcion: i.descripcion.trim(), cantidad: cantidadDe(i.cantidad) })),
       },
     }, { tipo: "GUI", porDefecto: "Error al emitir la guía de remisión." });
     if (r) { borrador.borrar(); em.setResultado({ ...r, espera_factura: preparada.factura?.en_espera ? preparada.factura.numero_doc : undefined }); }
@@ -703,7 +708,14 @@ export default function NuevaGuiaPage() {
               {f.items.map(i => {
                 const cantidad = cantidadDe(i.cantidad);
                 return (
-                  <li key={i.n} className="flex items-center gap-3 px-4 py-2.5">
+                  <li key={i.n} className={i.aMano ? "flex flex-wrap items-center justify-end gap-3 px-4 py-2.5 sm:flex-nowrap" : "flex items-center gap-3 px-4 py-2.5"}>
+                    {i.aMano ? (
+                      <div className="w-full min-w-0 sm:flex-1">
+                        <Entrada id={`guia-producto-${i.n}`} value={i.descripcion} maxLength={300} placeholder="Nombre del producto"
+                                 aria-label="Nombre del producto"
+                                 onChange={e => cambiar({ items: f.items.map(x => (x.n === i.n ? { ...x, descripcion: e.target.value } : x)) })} />
+                      </div>
+                    ) : (
                     <div className="min-w-0 flex-1">
                       <p className="break-words text-sm text-texto">{i.descripcion}</p>
                       <p className={i.enFactura !== null && cantidad > i.enFactura ? "text-xs text-alerta-texto" : "text-xs text-sutil"}>
@@ -711,13 +723,14 @@ export default function NuevaGuiaPage() {
                         {i.enFactura !== null && cantidad !== i.enFactura && `En la factura: ${i.enFactura}`}
                       </p>
                     </div>
+                    )}
                     <div className="w-24 shrink-0">
                       <Entrada teclado="decimal" value={i.cantidad} invalido={!(cantidad > 0)}
-                               aria-label={`Cantidad de ${i.descripcion}`} className="text-right tabular-nums"
+                               aria-label={`Cantidad de ${i.descripcion || "este producto"}`} className="text-right tabular-nums"
                                onChange={e => cambiar({ items: f.items.map(x => (x.n === i.n
                                  ? { ...x, cantidad: e.target.value.replace(/[^\d.,]/g, "") } : x)) })} />
                     </div>
-                    <BotonIcono etiqueta={`Quitar ${i.descripcion}`} icono={<Trash2 size={16} />} variante="peligro"
+                    <BotonIcono etiqueta={`Quitar ${i.descripcion || "este producto"}`} icono={<Trash2 size={16} />} variante="peligro"
                                 onClick={() => cambiar({ items: f.items.filter(x => x.n !== i.n) })} />
                   </li>
                 );
@@ -791,7 +804,7 @@ function AgregarProducto({ onAgregar }: { onAgregar: (codigo: string, descripcio
     <div className="space-y-2 border-b border-borde px-4 py-3">
       <Entrada
         teclado="buscar" value={texto} maxLength={100} prefijo={<Search size={16} />}
-        placeholder="Buscar en tu catálogo o escribir el producto…" aria-label="Agregar producto"
+        placeholder="Buscar en tu catálogo…" aria-label="Buscar en tu catálogo"
         onChange={e => setTexto(e.target.value)}
         onKeyDown={e => {
           if (e.key !== "Enter" || e.ctrlKey || e.metaKey || !q) return;
@@ -807,11 +820,12 @@ function AgregarProducto({ onAgregar }: { onAgregar: (codigo: string, descripcio
           ))}
         </div>
       )}
-      {q && (
-        <Boton variante="secundario" tamano="sm" icono={<Plus size={14} />} onClick={() => agregar("", q)}>
-          <span className="max-w-56 truncate">Agregar «{q}»</span>
-        </Boton>
+      {q.length >= 2 && hallados.de === q && lista.length === 0 && (
+        <p className="text-xs text-sutil">No está en tu catálogo. Puedes agregarlo igual.</p>
       )}
+      <Boton variante="secundario" tamano="sm" icono={<Plus size={14} />} onClick={() => agregar("", q)}>
+        <span className="max-w-56 truncate">{q ? `Agregar «${q}»` : "Escribir un producto"}</span>
+      </Boton>
     </div>
   );
 }
