@@ -27,6 +27,8 @@ export interface Empresa {
   // Emite comprobantes de retención (Configuración): muestra el módulo. Emitirlas además
   // requiere Kipu Pro o Al Día. Sin el campo (backend anterior o caché vieja) = apagado.
   emite_retenciones?:     boolean;
+  // Guías de remisión encendidas para la empresa (GUIAS_EMISORES en el backend); sin el campo = apagadas
+  guias?:                 boolean;
   permisos:               Record<string, boolean>;
   obligado_contabilidad:  string | null;  // "SI" | "NO" | null
   periodo_iva:            string | null;  // "MENSUAL" | "SEMESTRAL" | null  ← agregar

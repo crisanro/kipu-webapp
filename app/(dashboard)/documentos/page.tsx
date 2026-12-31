@@ -2,6 +2,7 @@
 import { rutas } from "@/lib/rutas";
 import { useState, useEffect } from "react";
 import { useSandboxStore } from "@/store/sandbox.store";
+import { useAuthStore } from "@/store/auth.store";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePermiso } from "@/hooks/usePermiso";
@@ -136,6 +137,7 @@ export default function HistorialPage() {
   const periodo = usePeriodo("emitidos", () => irAPagina(1));
 
   const { activo: sandboxGlobal } = useSandboxStore();
+  const conGuias = useAuthStore((s) => !!s.empresa?.guias);
   const [sandbox, setSandbox]     = useState(sandboxGlobal);
   useEffect(() => { setSandbox(sandboxGlobal); }, [sandboxGlobal]);
 
@@ -325,7 +327,7 @@ export default function HistorialPage() {
       <div className="space-y-2">
         <ChipsFiltro etiqueta="Estado" opciones={ESTADOS_FILTRO} valor={filtroEstado}
                      onCambio={estado => cambiarFiltros({ estado, page: "1" })} />
-        <ChipsFiltro etiqueta="Tipo de comprobante" opciones={TIPOS_FILTRO} valor={filtroTipo}
+        <ChipsFiltro etiqueta="Tipo de comprobante" opciones={conGuias ? TIPOS_FILTRO : TIPOS_FILTRO.filter(t => t.valor !== "GUI")} valor={filtroTipo}
                      onCambio={tipo => cambiarFiltros({ tipo, page: "1" })} />
       </div>
 

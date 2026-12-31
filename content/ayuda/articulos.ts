@@ -36,7 +36,7 @@ export interface Categoria {
 export const CATEGORIAS: Categoria[] = [
   { id: "primeros-pasos",       nombre: "Primeros pasos",            descripcion: "Configura tu empresa y emite tu primera factura." },
   { id: "firma-electronica",    nombre: "Firma electrónica",         descripcion: "Sube, renueva o reemplaza tu firma (.p12)." },
-  { id: "emision",              nombre: "Emisión de comprobantes",   descripcion: "Facturas, liquidaciones, retenciones y guías de remisión." },
+  { id: "emision",              nombre: "Emisión de comprobantes",   descripcion: "Facturas, liquidaciones y retenciones." },
   { id: "notas-credito-debito", nombre: "Notas de crédito y débito", descripcion: "Corrige, anula o modifica una factura ya emitida." },
   { id: "recibidos",            nombre: "Comprobantes recibidos",    descripcion: "Registra tus compras y gastos." },
   { id: "declaracion-iva",      nombre: "Declaración de IVA",        descripcion: "El formulario 104 y tus reportes." },
@@ -50,6 +50,7 @@ export interface ArticuloAyuda {
   categoria: CategoriaAyuda;
   palabras:  string[];          // lo que la gente escribiría al buscarlo (sin repetir el título)
   soloWeb?:  boolean;           // habla de planes o pagos: no va en la app de las tiendas
+  oculto?:   boolean;           // de algo que aún no es para todos: no se publica en ningún lado
 }
 
 const TODOS: ArticuloAyuda[] = [
@@ -127,6 +128,7 @@ const TODOS: ArticuloAyuda[] = [
     resumen:   "Genera la guía desde tu factura: solo escribes la placa y el transportista.",
     categoria: "emision",
     palabras:  ["guía", "remisión", "transporte", "transportista", "placa", "traslado", "mercadería", "entrega", "conductor", "chofer"],
+    oculto:    true,            // quitar al encender las guías para todos (GUIAS_EMISORES=todas)
   },
 
   // ── Notas de crédito y débito ───────────────────────────────────
@@ -219,7 +221,7 @@ const TODOS: ArticuloAyuda[] = [
 ];
 
 /** Los artículos de esta plataforma (en la app, sin los que hablan de planes). */
-export const ARTICULOS: ArticuloAyuda[] = ES_APP_NATIVA ? TODOS.filter((a) => !a.soloWeb) : TODOS;
+export const ARTICULOS: ArticuloAyuda[] = TODOS.filter((a) => !a.oculto && !(ES_APP_NATIVA && a.soloWeb));
 
 export const categoria = (id: CategoriaAyuda) => CATEGORIAS.find((c) => c.id === id)!;
 

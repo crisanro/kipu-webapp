@@ -14,7 +14,7 @@ import { aplicaALaEmpresa, bloqueadoPorPlan, tienePermiso } from "@/components/d
 // aparece; sin Kipu Pro / Al Día va con candado y lleva a planes (en la app no aparece).
 const RET = { href: "/documentos/emitir/ret", requierePro: true, requiereRetenciones: true };
 // Guía de remisión: igual, con Kipu Pro / Al Día
-const GUI = { href: "/documentos/emitir/gui", requierePro: true };
+const GUI = { href: "/documentos/emitir/gui", requierePro: true, requiereGuias: true };
 
 const NO_CONSUMIDOR_FINAL = "No se permite con Consumidor Final";
 
@@ -28,7 +28,7 @@ export function useAccionGuia(factura: FacturaBase): { sinPlan: boolean; generar
   const router  = useRouter();
   const empresa = useAuthStore((s) => s.empresa);
   if (factura.tipo_doc !== "FAC" || factura.estado_sri !== "AUTORIZADO") return null;
-  if (!tienePermiso(empresa, "emitir") || esModoContador(empresa) || rutaFueraDelPlan(GUI.href, empresa)) return null;
+  if (!aplicaALaEmpresa(GUI, empresa) || !tienePermiso(empresa, "emitir") || esModoContador(empresa) || rutaFueraDelPlan(GUI.href, empresa)) return null;
   const sinPlan = bloqueadoPorPlan(GUI, empresa);
   return { sinPlan, generar: () => router.push(sinPlan ? "/planes" : `${GUI.href}?doc_id=${factura.id}`) };
 }

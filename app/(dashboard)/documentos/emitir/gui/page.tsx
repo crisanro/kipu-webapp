@@ -127,6 +127,7 @@ export default function NuevaGuiaPage() {
   const sandbox      = useSandboxStore((s) => s.activo);
   const enPruebas    = sandbox || (!!empresa && empresa.ambiente !== 2);
   const conPlan      = !!empresa?.suscripcion_activa;
+  const encendidas   = !!empresa?.guias;   // GUIAS_EMISORES en el backend
 
   const em = useEmision();
   const { enviando, error, setError, resultado } = em;
@@ -176,11 +177,11 @@ export default function NuevaGuiaPage() {
   }, [enPruebas]);
 
   useEffect(() => {
-    if (!docId || !conPlan) return;
+    if (!docId || !conPlan || !encendidas) return;
     // Fuera del efecto: cargar cambia el estado apenas empieza
     const t = setTimeout(() => void cargar({ factura_id: docId }), 0);
     return () => clearTimeout(t);
-  }, [docId, conPlan, cargar]);
+  }, [docId, conPlan, encendidas, cargar]);
 
   // Con mouse, directo a la placa (en el celular abriría el teclado sin pedirlo)
   const facturaId = preparada?.factura.id;
@@ -278,6 +279,15 @@ export default function NuevaGuiaPage() {
     }, { tipo: "GUI", porDefecto: "Error al emitir la guía de remisión." });
     if (r) { borrador.borrar(); em.setResultado(r); }
   };
+
+  if (empresa && !encendidas) {
+    return (
+      <div className="p-4 md:p-6">
+        <BloqueoPlanPro titulo="Todavía no disponible" accion={null}
+                        mensaje="Las guías de remisión todavía no están disponibles en tu empresa." />
+      </div>
+    );
+  }
 
   // Guías: solo con Kipu Pro o Al Día (el backend responde 403 PLAN_REQUERIDO)
   if ((empresa && !conPlan) || sinPlan || em.planRequerido) {
