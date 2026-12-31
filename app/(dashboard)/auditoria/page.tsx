@@ -31,7 +31,7 @@ const ACCIONES  = ["CREATE", "UPDATE", "DELETE", "ANULAR", "REVOKE", "INVITE", "
 const ENTIDADES = [
   "documento", "doc_recibido", "cliente", "producto", "cuenta",
   "establecimiento", "punto_emision", "firma", "config",
-  "api_key", "proforma", "usuario", "suscripcion", "declaracion",
+  "api_key", "proforma", "usuario", "suscripcion", "declaracion", "transportista",
 ] as const;
 
 const ACCION_STYLE: Record<string, { color: string; bg: string }> = {
