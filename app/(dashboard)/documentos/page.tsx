@@ -46,11 +46,13 @@ interface Documento {
 // Chips de filtro (las etiquetas salen de lib/estados.ts)
 const ESTADOS_FILTRO = ["TODOS", "AUTORIZADO", "RECIBIDA", "DEVUELTA", "RECHAZADO", "ANULADO"]
   .map(v => ({ valor: v, etiqueta: v === "TODOS" ? "Todos" : ESTADOS_SRI[v]?.etiqueta ?? v }));
-const TIPOS_FILTRO = ["TODOS", "FAC", "NCR", "NDB", "RET", "LIQ"]
+const TIPOS_FILTRO = ["TODOS", "FAC", "NCR", "NDB", "RET", "LIQ", "GUI"]
   .map(v => ({ valor: v, etiqueta: v === "TODOS" ? "Todos los tipos" : TIPOS_COMPROBANTE[v]?.etiqueta ?? v }));
 
 // Estos tipos llevan estado de cobro
 const CON_COBRO = ["FAC", "LIQ", "NDB"];
+// La guía de remisión no lleva valores
+const montoDe = (d: Documento) => (d.tipo_doc === "GUI" ? "—" : `$${dosDecimales(d.importe_total)}`);
 
 // ── Componente ResumenTipoCard ─────────────────────────────────────────────────
 const COLOR_MAP: Record<string, { color: string; bg: string }> = {
@@ -389,7 +391,7 @@ export default function HistorialPage() {
                       <td className={`px-4 py-3 ${sel ? "xl:hidden" : ""}`}>
                         {CON_COBRO.includes(d.tipo_doc) && <InsigniaCobro estado={d.estado_cobro} />}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-texto">${dosDecimales(d.importe_total)}</td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-texto">{montoDe(d)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -406,7 +408,7 @@ export default function HistorialPage() {
                   href={rutas.documento(d.id)}
                   titulo={d.razon_social || "Consumidor final"}
                   subtitulo={`${tipoComprobante(d.tipo_doc).corta} ${d.numero_doc ?? ""} · ${etiquetaPeriodo(d.fecha_emision, d.fecha_emision)}`}
-                  fin={`$${dosDecimales(d.importe_total)}`}
+                  fin={d.tipo_doc === "GUI" ? undefined : montoDe(d)}
                   finAbajo={
                     <span className="flex flex-wrap justify-end gap-1">
                       {CON_COBRO.includes(d.tipo_doc) && <InsigniaCobro estado={d.estado_cobro} />}

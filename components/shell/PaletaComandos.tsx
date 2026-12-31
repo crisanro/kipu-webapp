@@ -228,7 +228,7 @@ function Ventana({ onCerrar }: { onCerrar: () => void }) {
       if (docs.length) secciones.push({ grupo: "Comprobantes", items: docs.map(d => ({
         id: `doc-${d.id}`, grupo: "Comprobantes", icono: FileText,
         titulo: `${d.tipo_doc ?? ""} ${d.numero_doc}`.trim(), subtitulo: d.razon_social,
-        detalle: d.importe_total != null ? `$${dosDecimales(d.importe_total)}` : undefined,
+        detalle: d.importe_total != null && d.tipo_doc !== "GUI" ? `$${dosDecimales(d.importe_total)}` : undefined,
         ejecutar: () => router.push(window.matchMedia(ANCHO_PANEL).matches
           ? `/documentos?sel=${encodeURIComponent(d.id)}` : rutas.documento(d.id)),
       })) });

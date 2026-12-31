@@ -48,6 +48,7 @@ const GRUPOS = [
       { href: "/documentos/emitir/ncr", label: "Nota de crédito", icon: FileText },
       { href: "/documentos/emitir/ndb", label: "Nota de débito", icon: FileText },
       { href: "/documentos/emitir/ret", label: "Retención", icon: FileText, requierePro: true, requiereRetenciones: true },
+      { href: "/documentos/emitir/gui", label: "Guía de remisión", icon: FileText, requierePro: true },
     ],
   },
   {

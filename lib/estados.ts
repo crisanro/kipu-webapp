@@ -46,6 +46,7 @@ export const TIPOS_COMPROBANTE: Record<string, { etiqueta: string; corta: string
   NDB: { etiqueta: "Nota de débito",        corta: "N. débito" },
   LIQ: { etiqueta: "Liquidación de compra", corta: "Liquidación" },
   RET: { etiqueta: "Retención",             corta: "Retención" },
+  GUI: { etiqueta: "Guía de remisión",      corta: "Guía" },
   NVE: { etiqueta: "Nota de venta",         corta: "N. venta" },   // solo en recibidos
 };
 

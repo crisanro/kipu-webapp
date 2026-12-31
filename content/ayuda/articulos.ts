@@ -36,7 +36,7 @@ export interface Categoria {
 export const CATEGORIAS: Categoria[] = [
   { id: "primeros-pasos",       nombre: "Primeros pasos",            descripcion: "Configura tu empresa y emite tu primera factura." },
   { id: "firma-electronica",    nombre: "Firma electrónica",         descripcion: "Sube, renueva o reemplaza tu firma (.p12)." },
-  { id: "emision",              nombre: "Emisión de comprobantes",   descripcion: "Facturas, liquidaciones y retenciones." },
+  { id: "emision",              nombre: "Emisión de comprobantes",   descripcion: "Facturas, liquidaciones, retenciones y guías de remisión." },
   { id: "notas-credito-debito", nombre: "Notas de crédito y débito", descripcion: "Corrige, anula o modifica una factura ya emitida." },
   { id: "recibidos",            nombre: "Comprobantes recibidos",    descripcion: "Registra tus compras y gastos." },
   { id: "declaracion-iva",      nombre: "Declaración de IVA",        descripcion: "El formulario 104 y tus reportes." },
@@ -120,6 +120,13 @@ const TODOS: ArticuloAyuda[] = [
     resumen:   "Cuándo emitir una liquidación de compra, cómo hacer una retención y desde qué documento.",
     categoria: "emision",
     palabras:  ["liquidación", "liq", "proveedor sin ruc", "retención", "ret", "retener", "renta", "agente de retención"],
+  },
+  {
+    slug:      "guia-de-remision",
+    titulo:    "Cómo hacer una guía de remisión",
+    resumen:   "Genera la guía desde tu factura: solo escribes la placa y el transportista.",
+    categoria: "emision",
+    palabras:  ["guía", "remisión", "transporte", "transportista", "placa", "traslado", "mercadería", "entrega", "conductor", "chofer"],
   },
 
   // ── Notas de crédito y débito ───────────────────────────────────

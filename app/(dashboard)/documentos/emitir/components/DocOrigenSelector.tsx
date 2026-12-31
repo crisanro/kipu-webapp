@@ -72,6 +72,10 @@ interface Props {
   externoNoDisponible?: string;
   /** Retención: el documento externo lleva su base e IVA y Kipu lo registra en Compras. */
   conCompra?: boolean;
+  /** Buscar entre los emitidos de prueba (guía de remisión: no mezcla pruebas y producción). */
+  sandbox?: boolean;
+  /** Si viene, un número corto ("123") o completo carga ese documento directo (Enter o el botón). */
+  onNumero?: (numero: string) => void;
 }
 
 // dd/mm/aaaa mientras se escribe
@@ -245,6 +249,8 @@ export default function DocOrigenSelector({
   nota,
   externoNoDisponible,
   conCompra = false,
+  sandbox = false,
+  onNumero,
 }: Props) {
   const [query,    setQuery]    = useState("");
   const [results,  setResults]  = useState<DocOrigenKipu[]>([]);
@@ -262,7 +268,7 @@ export default function DocOrigenSelector({
     const tipoParam = tiposPermitidos.length > 0 ? `&tipo_doc=${tiposPermitidos.join(",")}` : "";
     const qParam = q ? `&q=${encodeURIComponent(q)}` : "";
     return tabla === "emitidos"
-      ? `/api/v1/app/documentos?estado_sri=AUTORIZADO${tipoParam}${qParam}&limit=${limit}`
+      ? `/api/v1/app/documentos?estado_sri=AUTORIZADO${tipoParam}${qParam}&limit=${limit}${sandbox ? "&sandbox=true" : ""}`
       : `/api/v1/app/recibidos?limit=${limit}${qParam}`;
   };
   const filtrar = (rows: FilaApi[]) => rows.filter((d) =>
@@ -277,7 +283,7 @@ export default function DocOrigenSelector({
       .catch(() => {});
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabla, tiposDoc, !!value]);
+  }, [tabla, tiposDoc, sandbox, !!value]);
 
   // Buscar mientras se escribe
   const buscando = query.trim().length >= 3;
@@ -293,7 +299,7 @@ export default function DocOrigenSelector({
     }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, tabla, tiposDoc]);
+  }, [query, tabla, tiposDoc, sandbox]);
 
   const seleccionar = (doc: DocOrigenKipu) => {
     onChange({ tipo: "kipu", data: doc });
@@ -342,6 +348,10 @@ export default function DocOrigenSelector({
   const quien = tabla === "recibidos" ? "proveedor" : "cliente";
   const queBusca = tiposPermitidos.map(t => TIPO_DOC_LABEL[t] ?? t).join(" o ");
   const lista = buscando ? results : ultimos;
+  // "123" o "001-001-000000123" (10 o 13 dígitos son una cédula o un RUC: eso se busca)
+  const digitos = query.replace(/\D/g, "").length;
+  const numero  = onNumero && /^[\d\s-]+$/.test(query) && ((digitos >= 1 && digitos <= 9) || digitos === 15) ? query.trim() : "";
+  const cargarNumero = () => { onNumero?.(numero); setQuery(""); setResults([]); };
 
   return (
     <section className="rounded-xl border border-borde bg-superficie p-4">
@@ -389,14 +399,22 @@ export default function DocOrigenSelector({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              // Compu: Enter elige el primero de la lista
-              if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && lista[0]) { e.preventDefault(); seleccionar(lista[0]); }
+              // Compu: Enter carga el número escrito o elige el primero de la lista
+              if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+              if (numero) { e.preventDefault(); cargarNumero(); }
+              else if (lista[0]) { e.preventDefault(); seleccionar(lista[0]); }
             }}
             placeholder={`Buscar ${queBusca} por número o ${quien}…`}
             aria-label={`Buscar ${queBusca}`}
             prefijo={<Search size={16} />}
             sufijo={loading ? <Loader2 size={16} className="animate-spin" aria-hidden /> : undefined}
           />
+
+          {numero && (
+            <Boton variante="secundario" tamano="sm" onClick={cargarNumero} icono={<FileText size={14} />}>
+              Cargar la {queBusca} {numero}
+            </Boton>
+          )}
 
           {buscando ? (
             results.length > 0 ? (

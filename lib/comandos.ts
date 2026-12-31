@@ -59,6 +59,8 @@ const CREAR: Creable[] = [
     permiso: "emitir", requierePro: true, claves: "liq comprar persona natural" },
   { id: "crear-ret", titulo: "Nueva retención", href: "/documentos/emitir/ret", icono: FileText,
     permiso: "emitir", requierePro: true, requiereRetenciones: true, claves: "ret retener" },
+  { id: "crear-gui", titulo: "Nueva guía de remisión", href: "/documentos/emitir/gui", icono: FileText,
+    permiso: "emitir", requierePro: true, claves: "gui transporte traslado placa transportista entrega" },
   { id: "crear-proforma", titulo: "Nueva proforma", href: "/proformas/nueva", icono: ClipboardList, permiso: "emitir",
     claves: "cotizacion presupuesto" },
   { id: "crear-cobro", titulo: "Nuevo link de cobro", href: "/documentos/emitir/fac?cuando=al_pagar", icono: Link2,

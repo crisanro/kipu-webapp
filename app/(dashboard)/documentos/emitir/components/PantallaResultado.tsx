@@ -1,6 +1,6 @@
 "use client";
 
-// Pantalla después de emitir (FAC, NCR, NDB, LIQ, RET).
+// Pantalla después de emitir (FAC, NCR, NDB, LIQ, RET, GUI).
 //
 // La emisión es asíncrona: el backend responde FIRMADO, RECIBIDO (en cola para
 // firmar) o SANDBOX, y el worker la lleva al SRI. Esta pantalla NO se queda
@@ -27,7 +27,7 @@ import AvisoColchon, { type AvisoUsoJusto } from "@/components/uso-justo/AvisoCo
 import ContadorGratis from "@/components/uso-justo/ContadorGratis";
 import ErroresSRI from "../../ver/components/detalle/ErroresSRI";
 
-export type TipoEmision = "FAC" | "NCR" | "NDB" | "LIQ" | "RET";
+export type TipoEmision = "FAC" | "NCR" | "NDB" | "LIQ" | "RET" | "GUI";
 
 /** Respuesta de POST /documentos/emit/{tipo}. */
 export interface ResultadoEmision {
@@ -47,6 +47,7 @@ const NOMBRE: Record<TipoEmision, string> = {
   NDB: "Nota de débito",
   LIQ: "Liquidación de compra",
   RET: "Retención",
+  GUI: "Guía de remisión",
 };
 
 const FINALES = new Set(["AUTORIZADO", "DEVUELTA", "RECHAZADO", "ANULADO"]);
@@ -194,10 +195,10 @@ export default function PantallaResultado({
         )}
 
         {/* Plan gratis: en la cortesía, el aviso del backend; desde la 20, el contador.
-            Las de prueba y las notas de crédito no cuentan. */}
+            Las de prueba, las notas de crédito y las guías no cuentan. */}
         {resultado.aviso_uso_justo
           ? <AvisoColchon aviso={resultado.aviso_uso_justo} />
-          : !resultado.es_sandbox && tipo !== "NCR" && <ContadorGratis variante="resultado" />}
+          : !resultado.es_sandbox && !["NCR", "GUI"].includes(tipo) && <ContadorGratis variante="resultado" />}
 
         {children}
 
