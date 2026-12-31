@@ -45,7 +45,7 @@ export interface Comando {
 
 interface Creable {
   id: string; titulo: string; href: string; icono: LucideIcon; permiso: string | string[] | null;
-  claves?: string; nuevo?: boolean; requierePro?: boolean; requiereRetenciones?: boolean;
+  claves?: string; nuevo?: boolean; requierePro?: boolean; requiereRetenciones?: boolean; requiereGuias?: boolean;
 }
 
 const CREAR: Creable[] = [
@@ -59,6 +59,8 @@ const CREAR: Creable[] = [
     permiso: "emitir", requierePro: true, claves: "liq comprar persona natural" },
   { id: "crear-ret", titulo: "Nueva retención", href: "/documentos/emitir/ret", icono: FileText,
     permiso: "emitir", requierePro: true, requiereRetenciones: true, claves: "ret retener" },
+  { id: "crear-gui", titulo: "Nueva guía de remisión", href: "/documentos/emitir/gui", icono: FileText,
+    permiso: "emitir", requierePro: true, requiereGuias: true, claves: "gui transporte traslado placa transportista entrega" },
   { id: "crear-proforma", titulo: "Nueva proforma", href: "/proformas/nueva", icono: ClipboardList, permiso: "emitir",
     claves: "cotizacion presupuesto" },
   { id: "crear-cobro", titulo: "Nuevo link de cobro", href: "/documentos/emitir/fac?cuando=al_pagar", icono: Link2,
@@ -88,7 +90,7 @@ const CLAVES_IR: Record<string, string> = {
 };
 
 /** Lo que la empresa puede usar (mismas reglas que el menú lateral). */
-function visible(empresa: Empresa, item: { href: string; permiso?: string | string[] | null; requierePro?: boolean; requiereRetenciones?: boolean }): boolean {
+function visible(empresa: Empresa, item: { href: string; permiso?: string | string[] | null; requierePro?: boolean; requiereRetenciones?: boolean; requiereGuias?: boolean }): boolean {
   if (!tienePermiso(empresa, item.permiso ?? null)) return false;
   if (!aplicaALaEmpresa(item, empresa)) return false;
   if (ES_APP_NATIVA && (esRutaSoloWeb(item.href) || rutaFueraDelPlan(item.href, empresa) || bloqueadoPorPlan(item, empresa))) return false;

@@ -13,6 +13,7 @@ import DetalleFactura from "./DetalleFactura";
 import DetalleNC      from "./DetalleNC";
 import DetalleNDB     from "./DetalleNDB";
 import DetalleRET     from "./DetalleRET";
+import DetalleGUI     from "./DetalleGUI";
 
 export default function DetalleDocumento({ id, enPanel = false }: { id: string; enPanel?: boolean }) {
   const router = useRouter();
@@ -40,7 +41,7 @@ export default function DetalleDocumento({ id, enPanel = false }: { id: string; 
     forma_pago_cobro:        documento.forma_pago_cobro,
     numero_comprobante_pago: documento.numero_comprobante_pago,
     fecha_pago:              documento.fecha_pago,
-    tipo_doc:                documento.tipo_doc, // FAC|LIQ|NCR|NDB|RET
+    tipo_doc:                documento.tipo_doc, // FAC|LIQ|NCR|NDB|RET|GUI
     cod_doc:                 documento.cod_doc,
     mensajes_sri:            documento.mensajes_sri,
     fecha_autorizacion:      documento.fecha_autorizacion,
@@ -67,6 +68,7 @@ export default function DetalleDocumento({ id, enPanel = false }: { id: string; 
       case "NCR": return <DetalleNC  factura={docBase} />;
       case "NDB": return <DetalleNDB factura={docBase} />;
       case "RET": return <DetalleRET factura={docBase} />;
+      case "GUI": return <DetalleGUI factura={docBase} />;
       case "LIQ":
       case "FAC":
       default:    return <DetalleFactura factura={docBase} />;

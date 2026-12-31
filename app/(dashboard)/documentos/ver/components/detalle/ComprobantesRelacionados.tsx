@@ -7,27 +7,49 @@ import { dejarParaFactura } from "@/lib/prefill";
 import type { Accion } from "@/components/ui/HojaAcciones";
 import { useAuthStore } from "@/store/auth.store";
 import { rutaFueraDelPlan } from "@/lib/plataforma";
-import { aplicaALaEmpresa, bloqueadoPorPlan } from "@/components/dashboard/DashboardNav";
+import { esModoContador } from "@/lib/modoContador";
+import { aplicaALaEmpresa, bloqueadoPorPlan, tienePermiso } from "@/components/dashboard/DashboardNav";
 
 // Retención: misma regla que el menú (DashboardNav). Sin retenciones activadas no
 // aparece; sin Kipu Pro / Al Día va con candado y lleva a planes (en la app no aparece).
 const RET = { href: "/documentos/emitir/ret", requierePro: true, requiereRetenciones: true };
+// Guía de remisión: igual, con Kipu Pro / Al Día
+const GUI = { href: "/documentos/emitir/gui", requierePro: true, requiereGuias: true };
 
 const NO_CONSUMIDOR_FINAL = "No se permite con Consumidor Final";
 
 /**
- * Emitir NC, ND o RET a partir de este comprobante, o crear uno nuevo copiándolo.
+ * «Generar guía» de una factura autorizada (también a Consumidor Final: la guía pide
+ * los datos reales de quien recibe), o null si no aplica. Con el plan que la incluye es
+ * un botón a la vista (EstadoDocumento); sin él, va con candado en el menú ⋮ y en la
+ * app no aparece.
+ */
+export function useAccionGuia(factura: FacturaBase): { sinPlan: boolean; generar: () => void } | null {
+  const router  = useRouter();
+  const empresa = useAuthStore((s) => s.empresa);
+  if (factura.tipo_doc !== "FAC" || factura.estado_sri !== "AUTORIZADO") return null;
+  if (!aplicaALaEmpresa(GUI, empresa) || !tienePermiso(empresa, "emitir") || esModoContador(empresa) || rutaFueraDelPlan(GUI.href, empresa)) return null;
+  const sinPlan = bloqueadoPorPlan(GUI, empresa);
+  return { sinPlan, generar: () => router.push(sinPlan ? "/planes" : `${GUI.href}?doc_id=${factura.id}`) };
+}
+
+/**
+ * Emitir NC, ND o RET (y la guía, si el plan no la incluye) a partir de este comprobante, o crear uno nuevo copiándolo.
  * Son acciones del menú ⋮ de la tarjeta de arriba (EstadoDocumento).
  */
 export function useAccionesRelacionadas(factura: FacturaBase, consumidorFinal: boolean): Accion[] {
   const router  = useRouter();
   const empresa = useAuthStore((s) => s.empresa);
+  const guia    = useAccionGuia(factura);
   if (factura.estado_sri !== "AUTORIZADO") return [];
 
   const verRet     = aplicaALaEmpresa(RET, empresa) && !rutaFueraDelPlan(RET.href, empresa);
   const retSinPlan = bloqueadoPorPlan(RET, empresa);
   const acciones: Accion[] = [];
 
+  if (guia?.sinPlan) {
+    acciones.push({ etiqueta: "Generar guía de remisión", icono: Lock, descripcion: "Disponible en Kipu Pro", onClick: guia.generar });
+  }
   if (factura.tipo_doc === "FAC") {
     acciones.push(
       { etiqueta: "Emitir nota de crédito", icono: FileMinus, deshabilitada: consumidorFinal,

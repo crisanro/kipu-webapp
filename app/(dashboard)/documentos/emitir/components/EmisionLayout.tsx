@@ -30,7 +30,8 @@ import { useSandboxStore } from "@/store/sandbox.store";
 import SoloWeb from "@/components/SoloWeb";
 
 export interface BarraEmision {
-  total:          number;
+  /** Sin él (guía de remisión, que no lleva valores) la barra es solo el botón. */
+  total?:         number;
   /** Texto del botón (p. ej. "Emitir" o "Crear link de cobro"). */
   texto:          string;
   onEmitir:       () => void;
@@ -215,10 +216,12 @@ export default function EmisionLayout({
             </p>
           )}
           <div className="flex items-center gap-3">
-            <div className="min-w-0">
-              <p className="text-xs text-sutil">Total</p>
-              <p className="text-xl font-bold tabular-nums text-texto">${dosDecimales(barra.total)}</p>
-            </div>
+            {barra.total !== undefined && (
+              <div className="min-w-0">
+                <p className="text-xs text-sutil">Total</p>
+                <p className="text-xl font-bold tabular-nums text-texto">${dosDecimales(barra.total)}</p>
+              </div>
+            )}
             <Boton
               onClick={barra.onEmitir}
               cargando={barra.enviando}

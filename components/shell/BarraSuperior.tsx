@@ -41,6 +41,7 @@ const TITULOS: Record<string, string> = {
   "/documentos/emitir/ndb":       "Nota de débito",
   "/documentos/emitir/liq":       "Liquidación de compra",
   "/documentos/emitir/ret":       "Retención",
+  "/documentos/emitir/gui":       "Guía de remisión",
   "/personas":                    "Personas",
   "/personas/ver":                "Persona",
   "/productos":                   "Productos",

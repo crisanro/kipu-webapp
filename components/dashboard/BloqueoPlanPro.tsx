@@ -1,7 +1,7 @@
 "use client";
 
 // Va en lugar del formulario cuando la empresa no puede emitir ese comprobante:
-//   - sin Kipu Pro / Al Día (liquidación de compra y retención): "Ver planes", solo en la web;
+//   - sin Kipu Pro / Al Día (liquidación de compra, retención y guía de remisión): "Ver planes", solo en la web;
 //   - u otra razón con su propia salida (p. ej. retenciones apagadas → Configuración).
 // En la app de las tiendas no hay botón de compra (ver components/SoloWeb.tsx); igual,
 // sin plan esas rutas ni se abren en la app (RUTAS_CON_SUSCRIPCION en lib/plataforma.ts).
@@ -12,6 +12,11 @@ import { ES_APP_NATIVA } from "@/lib/plataforma";
 
 /** El mismo texto que devuelve el backend con 402 PLAN_REQUERIDO. */
 export const MENSAJE_PLAN_LIQ_RET = "Las liquidaciones de compra y las retenciones están disponibles en Kipu Pro.";
+
+/** Guía de remisión (403 PLAN_REQUERIDO); en la app, sin nombrar el plan. */
+export const MENSAJE_PLAN_GUIAS = ES_APP_NATIVA
+  ? "Las guías de remisión no están incluidas en tu plan actual."
+  : "Las guías de remisión están disponibles en Kipu Pro.";
 
 interface Props {
   titulo?:  string;

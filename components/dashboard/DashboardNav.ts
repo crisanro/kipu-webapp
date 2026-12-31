@@ -24,6 +24,7 @@ import { ES_APP_NATIVA, esRutaSoloWeb } from "@/lib/plataforma";
 // requierePro           → solo con Kipu Pro / Al Día: en la web va con candado; en la
 //                         app no se muestra (RUTAS_CON_SUSCRIPCION en lib/plataforma.ts)
 // requiereRetenciones   → solo si la empresa emite retenciones (Configuración)
+// requiereGuias         → solo si las guías están encendidas para la empresa (GUIAS_EMISORES)
 
 const GRUPOS = [
   {
@@ -48,6 +49,7 @@ const GRUPOS = [
       { href: "/documentos/emitir/ncr", label: "Nota de crédito", icon: FileText },
       { href: "/documentos/emitir/ndb", label: "Nota de débito", icon: FileText },
       { href: "/documentos/emitir/ret", label: "Retención", icon: FileText, requierePro: true, requiereRetenciones: true },
+      { href: "/documentos/emitir/gui", label: "Guía de remisión", icon: FileText, requierePro: true, requiereGuias: true },
     ],
   },
   {
@@ -99,16 +101,16 @@ export function itemDelMenu(href: string) {
 
 type EmpresaConPermisos = { rol?: string | null; permisos?: Record<string, boolean> | null } | null | undefined;
 
-type EmpresaPlanNav = { suscripcion_activa?: boolean | null; emite_retenciones?: boolean | null } | null | undefined;
+type EmpresaPlanNav = { suscripcion_activa?: boolean | null; emite_retenciones?: boolean | null; guias?: boolean | null } | null | undefined;
 
 /** Con candado: el plan no lo incluye (el backend responde 402 PLAN_REQUERIDO). */
 export function bloqueadoPorPlan(item: { href: string; requierePro?: boolean }, empresa: EmpresaPlanNav): boolean {
   return !!item.requierePro && !empresa?.suscripcion_activa;
 }
 
-/** La retención se muestra solo a las empresas que la emiten. */
-export function aplicaALaEmpresa(item: { href: string; requiereRetenciones?: boolean }, empresa: EmpresaPlanNav): boolean {
-  return !item.requiereRetenciones || !!empresa?.emite_retenciones;
+/** La retención se muestra solo a las empresas que la emiten; la guía, a las que la tienen encendida. */
+export function aplicaALaEmpresa(item: { href: string; requiereRetenciones?: boolean; requiereGuias?: boolean }, empresa: EmpresaPlanNav): boolean {
+  return (!item.requiereRetenciones || !!empresa?.emite_retenciones) && (!item.requiereGuias || !!empresa?.guias);
 }
 
 export function tienePermiso(empresa: EmpresaConPermisos, permiso: string | string[] | null): boolean {

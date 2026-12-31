@@ -41,7 +41,7 @@ export default function DocumentosVinculados({ factura }: { factura: FacturaBase
       className="-mx-4 w-auto"
       titulo={<span className="font-mono">{d.numero_doc}</span>}
       subtitulo={[etiqueta, tipoComprobante(d.tipo_doc).etiqueta].filter(Boolean).join(" · ")}
-      fin={`$${dosDecimales(d.importe_total)}`}
+      fin={d.tipo_doc === "GUI" ? undefined : `$${dosDecimales(d.importe_total)}`}
       finAbajo={d.estado_sri ? <InsigniaSri estado={d.estado_sri} conIcono={false} /> : undefined}
     />
   );

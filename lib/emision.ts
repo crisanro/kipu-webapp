@@ -150,7 +150,7 @@ export function esUsoJusto(err: unknown): boolean {
   return codigoError(err).startsWith("USO_JUSTO");
 }
 
-/** true si el comprobante requiere Kipu Pro / Al Día (402 PLAN_REQUERIDO: liquidación y retención). */
+/** true si el comprobante requiere Kipu Pro / Al Día (PLAN_REQUERIDO: 402 en liquidación y retención, 403 en guías). */
 export function esPlanRequerido(err: unknown): boolean {
   return codigoError(err) === "PLAN_REQUERIDO";
 }

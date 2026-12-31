@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, RefreshCw, RotateCcw, ShieldCheck, ChevronDown, ChevronUp, Share2, FileText,
-  MoreVertical, Copy, ExternalLink, Clock,
+  MoreVertical, Copy, ExternalLink, Clock, Truck,
 } from "lucide-react";
 import api from "@/lib/api";
 import { abrirExterno } from "@/lib/nativo";
@@ -15,7 +15,7 @@ import { InsigniaSri, InsigniaEstado } from "@/components/ui/InsigniaEstado";
 import { type FacturaBase, MOTIVO_LABEL, formatearFechaHora } from "./utils";
 import { tipoComprobante } from "@/lib/estados";
 import { useAccionesArchivo } from "./AccionesArchivo";
-import { useAccionesRelacionadas } from "./ComprobantesRelacionados";
+import { useAccionGuia, useAccionesRelacionadas } from "./ComprobantesRelacionados";
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
 import { useCopiar } from "@/lib/useCopiar";
@@ -39,7 +39,11 @@ const DESCRIPCION: Record<string, string> = {
   EN_REVISION: "No pudimos confirmar el estado con el SRI. Lo seguimos verificando automáticamente: no es un rechazo.",
 };
 
-/** Con quién es el comprobante: comprador, proveedor (LIQ) o sujeto retenido (RET). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const primerDestinatario = (d: any): { razonSocialDestinatario?: string } | undefined =>
+  [d.destinatarios?.destinatario].flat()[0];
+
+/** Con quién es el comprobante: comprador, proveedor (LIQ), sujeto retenido (RET) o quien recibe (GUI). */
 function contraparte(f: FacturaBase): string {
   const d = f.datos ?? {};
   return d.infoFactura?.razonSocialComprador
@@ -47,6 +51,7 @@ function contraparte(f: FacturaBase): string {
     || d.infoNotaCredito?.razonSocialComprador
     || d.infoNotaDebito?.razonSocialComprador
     || d.infoCompRetencion?.razonSocialSujetoRetenido
+    || primerDestinatario(d)?.razonSocialDestinatario
     || d.legacy_razon_comprador
     || f.cliente?.razon_social
     || "";
@@ -55,7 +60,9 @@ function contraparte(f: FacturaBase): string {
 function fechaEmision(f: FacturaBase): string {
   const d = f.datos ?? {};
   return d.infoFactura?.fechaEmision || d.infoLiquidacionCompra?.fechaEmision || d.infoNotaCredito?.fechaEmision
-    || d.infoNotaDebito?.fechaEmision || d.infoCompRetencion?.fechaEmision || f.fecha_emision;
+    || d.infoNotaDebito?.fechaEmision || d.infoCompRetencion?.fechaEmision
+    // La guía no trae fecha de emisión en el XML: la guardada, en el mismo formato
+    || (f.tipo_doc === "GUI" ? f.fecha_emision?.split("-").reverse().join("/") : f.fecha_emision);
 }
 
 type Menu = "pdf" | "compartir" | "mas" | null;
@@ -77,6 +84,7 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
 
   const archivo      = useAccionesArchivo(factura);
   const relacionadas = useAccionesRelacionadas(factura, consumidorFinal);
+  const guia         = useAccionGuia(factura);
 
   const ejecutar = async (tipo: "consultar" | "reintentar") => {
     setAccion(tipo);
@@ -158,8 +166,10 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
         </div>
       </div>
 
-      {/* El monto, en grande */}
-      <p className="mt-4 text-3xl font-bold tabular-nums text-texto">${dosDecimales(factura.importe_total)}</p>
+      {/* El monto, en grande (la guía de remisión no lleva valores) */}
+      {factura.tipo_doc !== "GUI" && (
+        <p className="mt-4 text-3xl font-bold tabular-nums text-texto">${dosDecimales(factura.importe_total)}</p>
+      )}
       <p className="mt-1 text-xs leading-relaxed text-tenue">{descripcion}</p>
       {factura.es_sandbox && (
         <p className="mt-1 text-xs leading-relaxed text-sutil">
@@ -184,6 +194,12 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
           <Boton variante="secundario" onClick={() => setMenu("pdf")} cargando={archivo.preparando === "pdf"}
                  icono={archivo.esProvisional ? <Clock size={16} /> : <FileText size={16} />} className="flex-1 sm:flex-none">
             {archivo.esProvisional ? "PDF provisional" : "PDF"}
+          </Boton>
+        )}
+        {guia && !guia.sinPlan && (
+          <Boton variante="secundario" onClick={guia.generar} icono={<Truck size={16} />}
+                 title="Guía de remisión para trasladar la mercadería de esta factura" className="flex-1 sm:flex-none">
+            Generar guía
           </Boton>
         )}
         {consultable && (
