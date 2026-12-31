@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { Copy, FileMinus, FilePlus, Info, Lock, Receipt } from "lucide-react";
-import type { FacturaBase } from "./utils";
+import { FACTURA_EN_ESPERA, type FacturaBase } from "./utils";
 import { tipoIvaDesdeXml } from "@/lib/iva";
 import { dejarParaFactura } from "@/lib/prefill";
 import type { Accion } from "@/components/ui/HojaAcciones";
@@ -19,15 +19,15 @@ const GUI = { href: "/documentos/emitir/gui", requierePro: true, requiereGuias: 
 const NO_CONSUMIDOR_FINAL = "No se permite con Consumidor Final";
 
 /**
- * «Generar guía» de una factura autorizada (también a Consumidor Final: la guía pide
- * los datos reales de quien recibe), o null si no aplica. Con el plan que la incluye es
+ * «Generar guía» de una factura autorizada o en espera del SRI (también a Consumidor
+ * Final: la guía pide los datos reales de quien recibe), o null si no aplica. Con el plan que la incluye es
  * un botón a la vista (EstadoDocumento); sin él, va con candado en el menú ⋮ y en la
  * app no aparece.
  */
 export function useAccionGuia(factura: FacturaBase): { sinPlan: boolean; generar: () => void } | null {
   const router  = useRouter();
   const empresa = useAuthStore((s) => s.empresa);
-  if (factura.tipo_doc !== "FAC" || factura.estado_sri !== "AUTORIZADO") return null;
+  if (factura.tipo_doc !== "FAC" || !["AUTORIZADO", ...FACTURA_EN_ESPERA].includes(factura.estado_sri)) return null;
   if (!aplicaALaEmpresa(GUI, empresa) || !tienePermiso(empresa, "emitir") || esModoContador(empresa) || rutaFueraDelPlan(GUI.href, empresa)) return null;
   const sinPlan = bloqueadoPorPlan(GUI, empresa);
   return { sinPlan, generar: () => router.push(sinPlan ? "/planes" : `${GUI.href}?doc_id=${factura.id}`) };

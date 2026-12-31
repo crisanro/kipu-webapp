@@ -1,5 +1,6 @@
 "use client";
-// Guía de remisión desde una factura autorizada. Con ?doc_id=… (botón «Generar
+// Guía de remisión desde una factura autorizada, o que todavía espera al SRI (la guía
+// se envía después de ella). Con ?doc_id=… (botón «Generar
 // guía» de la factura) o eligiendo la factura aquí llega todo cargado: quien
 // recibe, direcciones, fechas y productos. Solo falta la placa y el transportista.
 //
@@ -9,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, CalendarDays, Info, MapPin, Package, RotateCcw, Search, Trash2, Truck } from "lucide-react";
+import { AlertTriangle, CalendarDays, Clock, Info, MapPin, Package, RotateCcw, Search, Trash2, Truck } from "lucide-react";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
 import { useSandboxStore } from "@/store/sandbox.store";
@@ -39,7 +40,7 @@ import { usePuntoEmision } from "../components/usePuntoEmision";
 
 // ── Lo que devuelve GET /documentos/guia/preparar ─────────────────────────────
 interface Preparada {
-  factura: { id: string; numero_doc: string; fecha_emision: string; importe_total: number };
+  factura: { id: string; numero_doc: string; fecha_emision: string; importe_total: number; en_espera?: boolean };
   consumidor_final: boolean;
   destinatario: { tipo_id: string | null; identificacion: string; nombre: string; direccion: string; email?: string };
   dir_partida:  string;
@@ -85,7 +86,7 @@ const origenDe = (p: Preparada): DocOrigen => ({
     id: p.factura.id, numero_doc: p.factura.numero_doc, tipo_doc: "FAC", cod_doc: "01",
     fecha_emision: p.factura.fecha_emision, importe_total: p.factura.importe_total,
     razon_social: p.destinatario.nombre || "CONSUMIDOR FINAL", identificacion: p.destinatario.identificacion,
-    estado_sri: "AUTORIZADO",
+    estado_sri: p.factura.en_espera ? "RECIBIDA" : "AUTORIZADO",
   },
 });
 
@@ -232,9 +233,9 @@ export default function NuevaGuiaPage() {
     setOrigen(origenDe(d.preparada));
     setF({ ...d.f, inicio, fin: d.f.fin < inicio ? inicio : d.f.fin });
     setCampos(Array.isArray(d.campos) ? d.campos : []);
-    // Las guías que la factura tenga ahora, para el aviso
+    // Cómo está la factura ahora y las guías que ya tiene, para los avisos
     api.get("/api/v1/app/documentos/guia/preparar", { params: { factura_id: d.preparada.factura.id, sandbox: enPruebas } })
-      .then(res => setPreparada(p => (p?.factura.id === res.data.data?.factura?.id ? { ...p!, guias: res.data.data.guias } : p)))
+      .then(res => setPreparada(p => (p?.factura.id === res.data.data?.factura?.id ? { ...p!, factura: res.data.data.factura, guias: res.data.data.guias } : p)))
       .catch(() => {});
   };
 
@@ -277,7 +278,7 @@ export default function NuevaGuiaPage() {
         items: f.items.map(i => ({ codigo: i.codigo || undefined, descripcion: i.descripcion, cantidad: cantidadDe(i.cantidad) })),
       },
     }, { tipo: "GUI", porDefecto: "Error al emitir la guía de remisión." });
-    if (r) { borrador.borrar(); em.setResultado(r); }
+    if (r) { borrador.borrar(); em.setResultado({ ...r, espera_factura: preparada.factura.en_espera ? preparada.factura.numero_doc : undefined }); }
   };
 
   if (empresa && !encendidas) {
@@ -303,7 +304,9 @@ export default function NuevaGuiaPage() {
       <PantallaResultado tipo="GUI" resultado={resultado} onNueva={reset}>
         <p className="mb-3 flex items-start gap-2 rounded-lg bg-alerta-suave px-3 py-2 text-left text-xs text-alerta-texto">
           <Truck size={14} className="mt-0.5 shrink-0" aria-hidden />
-          Espera a que esté autorizada antes de salir.
+          {resultado.espera_factura
+            ? "Su PDF dirá «Pendiente de autorización» hasta que el SRI la autorice."
+            : "Espera a que esté autorizada antes de salir."}
         </p>
       </PantallaResultado>
     );
@@ -358,8 +361,9 @@ export default function NuevaGuiaPage() {
         value={origen}
         onChange={elegirFactura}
         label="Factura que se entrega"
-        externoNoDisponible="Solo aparecen las facturas autorizadas que emitiste en Kipu."
+        externoNoDisponible="Solo aparecen las facturas que emitiste en Kipu, sin las anuladas ni las rechazadas."
         sandbox={enPruebas}
+        conEnEspera
         onNumero={(numero) => void cargar({ numero })}
       />
 
@@ -385,6 +389,18 @@ export default function NuevaGuiaPage() {
 
       {!cargando && f && preparada && (
         <>
+          {preparada.factura.en_espera && (
+            <div className="flex items-start gap-3 rounded-xl border border-alerta/20 bg-alerta-suave px-4 py-3" role="status">
+              <Clock size={16} className="mt-0.5 shrink-0 text-alerta" aria-hidden />
+              <div className="min-w-0 text-sm text-alerta-texto">
+                <p className="font-medium">El SRI todavía no autoriza esta factura</p>
+                <p className="mt-1 text-xs text-tenue">
+                  Puedes generar la guía. La enviaremos al SRI cuando la factura quede autorizada.
+                </p>
+              </div>
+            </div>
+          )}
+
           {preparada.guias.length > 0 && (
             <div className="flex items-start gap-3 rounded-xl border border-alerta/20 bg-alerta-suave px-4 py-3" role="status">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-alerta" aria-hidden />

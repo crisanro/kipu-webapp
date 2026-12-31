@@ -26,6 +26,7 @@ import { vibrar } from "@/lib/nativo";
 import AvisoColchon, { type AvisoUsoJusto } from "@/components/uso-justo/AvisoColchon";
 import ContadorGratis from "@/components/uso-justo/ContadorGratis";
 import ErroresSRI from "../../ver/components/detalle/ErroresSRI";
+import { noSeEnvio } from "../../ver/components/detalle/utils";
 
 export type TipoEmision = "FAC" | "NCR" | "NDB" | "LIQ" | "RET" | "GUI";
 
@@ -39,6 +40,8 @@ export interface ResultadoEmision {
   /** El SRI está caído: el comprobante espera en cola y se envía solo. */
   sri_intermitente?: boolean;
   aviso_uso_justo?: AvisoUsoJusto;
+  /** Guía: número de su factura, si todavía espera al SRI (la guía se envía después). */
+  espera_factura?:  string;
 }
 
 const NOMBRE: Record<TipoEmision, string> = {
@@ -62,7 +65,7 @@ interface Vista {
 }
 
 /** Qué mostrar según el estado del documento (todos los tipos son femeninos). */
-function vistaDe(nombre: string, estado: string, consultado: boolean, sriCaido?: boolean): Vista {
+function vistaDe(nombre: string, estado: string, consultado: boolean, sriCaido?: boolean, esperaFactura?: string): Vista {
   switch (estado) {
     case "AUTORIZADO":
       return { tono: "success", icono: CheckCircle2, titulo: `¡${nombre} autorizada!`,
@@ -83,6 +86,10 @@ function vistaDe(nombre: string, estado: string, consultado: boolean, sriCaido?:
                detalle: "El SRI está tardando en responder. La seguimos verificando automáticamente." };
   }
   // POR_FIRMAR, FIRMADO, RECIBIDA (o RECIBIDO / SANDBOX de la respuesta de emisión)
+  if (esperaFactura && estado !== "RECIBIDA") {
+    return { tono: "warning", icono: Clock, titulo: `${nombre} emitida`,
+             detalle: `La enviaremos al SRI cuando autorice la factura ${esperaFactura}. No la emitas de nuevo.` };
+  }
   if (sriCaido) {
     return { tono: "warning", icono: Clock, titulo: `${nombre} emitida`,
              detalle: "El SRI tiene intermitencias. Ya quedó guardada y se enviará sola cuando responda; no la emitas de nuevo." };
@@ -141,7 +148,9 @@ export default function PantallaResultado({
   const nombre = NOMBRE[tipo];
   const { estado, mensajes, consultado, consultando, error, consultar } =
     useEstadoDocumento(resultado.id, resultado.estado ?? "");
-  const vista  = vistaDe(nombre, estado, consultado, resultado.sri_intermitente);
+  const vista  = estado === "DEVUELTA" && noSeEnvio(mensajes)
+    ? { tono: "warning" as const, icono: AlertTriangle, titulo: `${nombre} sin enviar`, detalle: "" }
+    : vistaDe(nombre, estado, consultado, resultado.sri_intermitente, resultado.espera_factura);
   const Icono  = vista.icono;
   const esFinalConError = estado === "DEVUELTA" || estado === "RECHAZADO";
 

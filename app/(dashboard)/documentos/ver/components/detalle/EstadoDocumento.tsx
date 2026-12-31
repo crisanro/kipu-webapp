@@ -12,7 +12,7 @@ import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import HojaAcciones, { type Accion } from "@/components/ui/HojaAcciones";
 import { InsigniaSri, InsigniaEstado } from "@/components/ui/InsigniaEstado";
-import { type FacturaBase, MOTIVO_LABEL, formatearFechaHora } from "./utils";
+import { FACTURA_EN_ESPERA, type FacturaBase, MOTIVO_LABEL, formatearFechaHora, noSeEnvio } from "./utils";
 import { tipoComprobante } from "@/lib/estados";
 import { useAccionesArchivo } from "./AccionesArchivo";
 import { useAccionGuia, useAccionesRelacionadas } from "./ComprobantesRelacionados";
@@ -102,7 +102,15 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
 
   const copiarClave = () => { if (factura.clave_acceso) copiar(factura.clave_acceso, "Clave de acceso copiada"); };
 
+  // La guía va al SRI después de su factura: mientras espera no hay nada que consultar ni reenviar
+  const origen      = factura.tipo_doc === "GUI" ? factura.doc_origen_emitido : null;
+  const guiaEspera  = factura.estado_sri === "FIRMADO" && FACTURA_EN_ESPERA.includes(origen?.estado_sri);
+  const sinEnviar   = factura.estado_sri === "DEVUELTA" && noSeEnvio(factura.mensajes_sri);
+  const sinAcciones = guiaEspera || (sinEnviar && origen?.estado_sri !== "AUTORIZADO");
+
   const descripcion =
+    guiaEspera ? `Firmada. La enviaremos al SRI cuando autorice la factura ${origen.numero_doc}.` :
+    sinEnviar  ? "No se envió al SRI: revisa el motivo abajo" :
     factura.estado_sri === "AUTORIZADO"
       ? [
           factura.fecha_autorizacion ? `Autorizado el ${formatearFechaHora(factura.fecha_autorizacion)}` : "Autorizado por el SRI",
@@ -115,8 +123,8 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
         ].filter(Boolean).join(" · ")
       : DESCRIPCION[factura.estado_sri] ?? DESCRIPCION.RECIBIDA;
 
-  const consultable = CONSULTABLES.includes(factura.estado_sri);
-  const reintentable = REINTENTABLES.includes(factura.estado_sri);
+  const consultable = !sinAcciones && CONSULTABLES.includes(factura.estado_sri);
+  const reintentable = !sinAcciones && REINTENTABLES.includes(factura.estado_sri);
 
   // ⋮: lo que no está a la vista. Consultar/Reintentar ya son botones si aplican.
   const mas: Accion[] = [
