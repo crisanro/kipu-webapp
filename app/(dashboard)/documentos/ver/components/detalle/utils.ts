@@ -62,6 +62,8 @@ export interface FacturaBase {
   documentos_derivados?:     any[];
   doc_origen_emitido?:      any | null;
   doc_origen_recibido?:     any | null;
+  /** Guía que salió sin factura: se le puede enlazar una (interno, no cambia el XML). */
+  guia_sin_factura?:        boolean;
   retenciones_recibidas?:   RetencionRecibida[];
   cliente?:                 any;
   email_comprador?:          string | null;

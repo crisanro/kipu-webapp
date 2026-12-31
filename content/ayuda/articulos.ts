@@ -125,7 +125,7 @@ const TODOS: ArticuloAyuda[] = [
   {
     slug:      "guia-de-remision",
     titulo:    "Cómo hacer una guía de remisión",
-    resumen:   "Genera la guía desde tu factura: solo escribes la placa y el transportista.",
+    resumen:   "Genera la guía desde tu factura, o sin ella, y enlaza la factura después.",
     categoria: "emision",
     palabras:  ["guía", "remisión", "transporte", "transportista", "placa", "traslado", "mercadería", "entrega", "conductor", "chofer"],
     oculto:    true,            // quitar al encender las guías para todos (GUIAS_EMISORES=todas)

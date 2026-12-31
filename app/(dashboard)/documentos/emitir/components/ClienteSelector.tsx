@@ -11,7 +11,7 @@
 //   - La hoja pide la dirección (opcional): sale en el XML y en el RIDE.
 //   - `proveedor` (liquidación de compra): el SRI no acepta RUC ni consumidor
 //     final, así que no se ofrecen.
-import { useRef, useEffect, useCallback, useMemo, useState } from "react";
+import { useRef, useEffect, useCallback, useMemo, useState, type ReactNode } from "react";
 import { validarIdentificacion, opcionesTipoId, TECLADO_ID, esCorreoValido } from "@/lib/identificacion";
 import api from "@/lib/api";
 import { Search, User, X, Loader2, Plus, Clock } from "lucide-react";
@@ -50,6 +50,10 @@ interface Props {
   onClear:                   () => void;
   /** Liquidación de compra: proveedor persona natural (sin RUC ni consumidor final). */
   proveedor?:                boolean;
+  /** Título de la tarjeta, si no es "Cliente" ni "Proveedor". */
+  titulo?:                   string;
+  /** Botones en lugar de «Nuevo cliente» (guía de remisión: quien recibe no se guarda como cliente). */
+  otras?:                    ReactNode;
 }
 
 const TIPOS_ID = opcionesTipoId(["05", "04", "06", "08"]);
@@ -95,6 +99,8 @@ export default function ClienteSelector({
   onClienteNuevo,
   onClear,
   proveedor = false,
+  titulo,
+  otras,
 }: Props) {
   const empresaId = useAuthStore((s) => s.empresa?.id);
   const [query,     setQuery]     = useState("");
@@ -198,7 +204,7 @@ export default function ClienteSelector({
   return (
     <section className="rounded-xl border border-borde bg-superficie p-4">
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-texto">
-        <User size={16} className="text-acento" aria-hidden /> {proveedor ? "Proveedor" : "Cliente"}
+        <User size={16} className="text-acento" aria-hidden /> {titulo ?? (proveedor ? "Proveedor" : "Cliente")}
         {proveedor && <span className="text-xs font-normal text-sutil">· cédula, pasaporte o exterior</span>}
       </h2>
 
@@ -254,7 +260,7 @@ export default function ClienteSelector({
                 ))}
               </ul>
             ) : !loading && (
-              <p className="px-1 text-xs text-sutil">Ningún {quien} coincide. Puedes crearlo como nuevo.</p>
+              <p className="px-1 text-xs text-sutil">Ningún {quien} coincide. {otras ? "Puedes escribir los datos." : "Puedes crearlo como nuevo."}</p>
             )
           ) : recientes.length > 0 && (
             <div>
@@ -277,9 +283,11 @@ export default function ClienteSelector({
                 Consumidor final <span className="font-normal text-sutil">· máx. $50</span>
               </Boton>
             )}
-            <Boton variante="secundario" tamano="sm" onClick={abrirNuevo} icono={<Plus size={14} />}>
-              Nuevo {quien}
-            </Boton>
+            {otras ?? (
+              <Boton variante="secundario" tamano="sm" onClick={abrirNuevo} icono={<Plus size={14} />}>
+                Nuevo {quien}
+              </Boton>
+            )}
           </div>
         </div>
       )}
