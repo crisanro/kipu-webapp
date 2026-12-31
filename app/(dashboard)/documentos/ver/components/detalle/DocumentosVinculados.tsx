@@ -56,7 +56,7 @@ export default function DocumentosVinculados({ factura }: { factura: FacturaBase
       ].filter(Boolean).join(" · ")}
     >
       <div className="-my-3 divide-y divide-borde">
-        {origen && fila(origen, "Origen")}
+        {origen && fila(origen, factura.guia_sin_factura ? "Enlazada" : "Origen")}
         {derivados.map(d => fila(d))}
         {retenciones.map(filaRetencion)}
       </div>

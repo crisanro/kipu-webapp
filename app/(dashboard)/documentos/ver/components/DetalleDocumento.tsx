@@ -54,6 +54,7 @@ export default function DetalleDocumento({ id, enPanel = false }: { id: string; 
     documentos_derivados:    documento.documentos_derivados ?? [],
     doc_origen_emitido:      documento.doc_origen_emitido  ?? null,
     doc_origen_recibido:     documento.doc_origen_recibido ?? null,
+    guia_sin_factura:        documento.guia_sin_factura ?? false,
     retenciones_recibidas:   documento.retenciones_recibidas ?? [],
     cliente:                 documento.cliente ?? {},
     email_comprador:         documento.email_comprador ?? null,
@@ -68,7 +69,7 @@ export default function DetalleDocumento({ id, enPanel = false }: { id: string; 
       case "NCR": return <DetalleNC  factura={docBase} />;
       case "NDB": return <DetalleNDB factura={docBase} />;
       case "RET": return <DetalleRET factura={docBase} />;
-      case "GUI": return <DetalleGUI factura={docBase} />;
+      case "GUI": return <DetalleGUI factura={docBase} onRecargar={res.recargar} />;
       case "LIQ":
       case "FAC":
       default:    return <DetalleFactura factura={docBase} />;

@@ -4,13 +4,17 @@
 // guía» de la factura) o eligiendo la factura aquí llega todo cargado: quien
 // recibe, direcciones, fechas y productos. Solo falta la placa y el transportista.
 //
+// También sale sin factura (traslados entre locales, consignación, o una venta que se
+// factura al entregar): ahí se escribe el motivo, quién recibe y los productos. La
+// factura se enlaza después desde el detalle de la guía.
+//
 // La guía no lleva valores. Una factura puede tener varias guías (entregas por
 // partes): se avisa, no se bloquea.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, CalendarDays, Clock, Info, MapPin, Package, RotateCcw, Search, Trash2, Truck } from "lucide-react";
+import { AlertTriangle, CalendarDays, Building2, Clock, FileText, Info, MapPin, Package, PencilLine, Plus, RotateCcw, Search, Trash2, Truck } from "lucide-react";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
 import { useSandboxStore } from "@/store/sandbox.store";
@@ -30,6 +34,7 @@ import ChipsFiltro from "@/components/ui/ChipsFiltro";
 import { Esqueleto, EsqueletoFilas } from "@/components/ui/Esqueleto";
 import FilaLista from "@/components/ui/FilaLista";
 import Seccion from "@/components/ui/Seccion";
+import ClienteSelector, { type Cliente } from "../components/ClienteSelector";
 import CamposAdicionales, { type CampoAdicional } from "../components/CamposAdicionales";
 import DocOrigenSelector, { type DocOrigen } from "../components/DocOrigenSelector";
 import TransportistaSelector, { cargarTransportistas, type Transportista } from "../components/TransportistaSelector";
@@ -41,7 +46,8 @@ import { usePuntoEmision } from "../components/usePuntoEmision";
 
 // ── Lo que devuelve GET /documentos/guia/preparar ─────────────────────────────
 interface Preparada {
-  factura: { id: string; numero_doc: string; fecha_emision: string; importe_total: number; en_espera?: boolean };
+  /** null: guía sin factura (sinFacturaVacia). */
+  factura: { id: string; numero_doc: string; fecha_emision: string; importe_total: number; en_espera?: boolean } | null;
   consumidor_final: boolean;
   destinatario: { tipo_id: string | null; identificacion: string; nombre: string; direccion: string; email?: string };
   dir_partida:  string;
@@ -55,19 +61,36 @@ interface Preparada {
 interface OpcionFactura { id: string; numero_doc: string; fecha_emision: string; importe_total: number; cliente: string }
 
 // ── Formulario ────────────────────────────────────────────────────────────────
-interface ItemGuia { n: number; codigo: string; descripcion: string; cantidad: string; enFactura: number }
+interface ItemGuia { n: number; codigo: string; descripcion: string; cantidad: string; /** null: sin factura */ enFactura: number | null }
 interface Formulario {
   placa: string;
   transpTipo: string; transpId: string; transpNombre: string; conductor: string;
   destTipo: string; destId: string; destNombre: string; destDireccion: string;
   /** undefined: no se ve el correo de la factura (el backend usa el que tenga). */
   destEmail?: string;
-  partida: string; motivo: string; inicio: string; fin: string;
+  /** undefined: la del establecimiento desde el que se emite (sin factura). */
+  partida?: string;
+  motivo: string; inicio: string; fin: string;
   items: ItemGuia[];
 }
 
 const TIPOS_ID = opcionesTipoId();
 const PLACA_OK = /^[A-Z0-9]{3,20}$/;
+
+// Los más comunes sin factura; el motivo también se escribe
+const MOTIVOS = [
+  { valor: "Venta", etiqueta: "Venta" },
+  { valor: "Traslado entre establecimientos de la misma empresa", etiqueta: "Entre mis locales" },
+  { valor: "Consignación", etiqueta: "Consignación" },
+  { valor: "Devolución",   etiqueta: "Devolución" },
+];
+const esVenta = (motivo: string) => /\bventas?\b/i.test(motivo);
+
+const sinFacturaVacia = (): Preparada => ({
+  factura: null, consumidor_final: false,
+  destinatario: { tipo_id: "04", identificacion: "", nombre: "", direccion: "", email: "" },
+  dir_partida: "", motivo: "", fecha_inicio: hoyEC(), fecha_fin: hoyEC(), items: [], guias: [],
+});
 
 const itemsDe = (p: Preparada): ItemGuia[] => p.items.map((i, n) => ({
   n, codigo: i.codigo ?? "", descripcion: i.descripcion, cantidad: String(Number(i.cantidad)), enFactura: Number(i.cantidad),
@@ -77,11 +100,11 @@ const formularioDe = (p: Preparada): Formulario => ({
   placa: "", transpTipo: "04", transpId: "", transpNombre: "", conductor: "",
   destTipo: p.destinatario.tipo_id ?? "05", destId: p.destinatario.identificacion,
   destNombre: p.destinatario.nombre, destDireccion: p.destinatario.direccion, destEmail: p.destinatario.email,
-  partida: p.dir_partida, motivo: p.motivo, inicio: p.fecha_inicio, fin: p.fecha_fin,
+  partida: p.factura ? p.dir_partida : undefined, motivo: p.motivo, inicio: p.fecha_inicio, fin: p.fecha_fin,
   items: itemsDe(p),
 });
 
-const origenDe = (p: Preparada): DocOrigen => ({
+const origenDe = (p: Preparada): DocOrigen => p.factura && ({
   tipo: "kipu",
   data: {
     id: p.factura.id, numero_doc: p.factura.numero_doc, tipo_doc: "FAC", cod_doc: "01",
@@ -98,11 +121,13 @@ const cuantos      = (n: number) => (n === 1 ? "1 producto" : `${n} productos`);
 
 /** Lo primero que falta o está mal, o null si se puede emitir. */
 function queFalta(f: Formulario, p: Preparada): string | null {
+  if (!p.factura && !f.motivo.trim()) return "Elige o escribe el motivo del traslado.";
   if (!f.placa) return "Escribe la placa del vehículo.";
   if (!PLACA_OK.test(f.placa)) return "La placa solo lleva letras y números, por ejemplo ABC1234.";
   const errTransp = errorIdentificacion(f.transpTipo, f.transpId);
   if (errTransp) return `Transportista: ${errTransp}`;
   if (!f.transpNombre.trim()) return "Escribe el nombre del transportista.";
+  if (!p.factura && !f.destId) return "Elige quién recibe la mercadería.";
   if (f.destId !== p.destinatario.identificacion || !f.destId) {
     const errDest = errorIdentificacion(f.destTipo, f.destId);
     if (errDest) return `Quien recibe: ${errDest}`;
@@ -110,7 +135,7 @@ function queFalta(f: Formulario, p: Preparada): string | null {
   if (!f.destNombre.trim()) return "Escribe el nombre de quien recibe la mercadería.";
   if (!f.destDireccion.trim()) return "Escribe la dirección de entrega.";
   if (f.destEmail && f.destEmail !== p.destinatario.email && !esCorreoValido(f.destEmail)) return "Revisa el correo de quien recibe.";
-  if (!f.partida.trim()) return "Escribe la dirección de partida.";
+  if (!f.partida?.trim()) return "Escribe la dirección de partida.";
   if (!f.motivo.trim()) return "Escribe el motivo del traslado.";
   if (!f.inicio || !f.fin) return "Elige las fechas del traslado.";
   if (f.inicio < hoyEC()) return "El traslado no puede empezar antes de hoy.";
@@ -150,8 +175,10 @@ export default function NuevaGuiaPage() {
 
   const cambiar = (c: Partial<Formulario>) => { setError(""); setF(x => (x ? { ...x, ...c } : x)); };
 
-  const pe = usePuntoEmision(preparada?.factura.numero_doc ?? null);
+  const pe = usePuntoEmision(preparada?.factura?.numero_doc ?? null);
   const { estabSelected, ptoSelected } = pe;
+  const sinFactura = !!preparada && !preparada.factura;
+  const partida    = f?.partida ?? pe.establecimientos.find(e => e.codigo === estabSelected)?.direccion ?? "";
 
   // ── Cargar la factura ───────────────────────────────────────────────────────
   const pedido = useRef(0);   // si se elige otra antes de que responda, manda la última
@@ -200,7 +227,7 @@ export default function NuevaGuiaPage() {
   }, [conPlan, encendidas, emitida, empresa?.id]);
 
   // Sin guardados y con mouse, directo a escribirlo (en el celular abriría el teclado sin pedirlo)
-  const facturaId    = preparada?.factura.id;
+  const facturaId    = preparada?.factura?.id;
   const sinGuardados = guardados?.length === 0;
   useEffect(() => {
     if (facturaId && sinGuardados && window.matchMedia("(pointer: fine)").matches) document.getElementById("guia-transportista")?.focus();
@@ -216,6 +243,35 @@ export default function NuevaGuiaPage() {
     if (d?.tipo !== "kipu") { quitarFactura(); return; }
     setOrigen(d);
     void cargar({ factura_id: d.data.id });
+  };
+
+  // ── Sin factura ─────────────────────────────────────────────────────────────
+  const empezarSinFactura = () => {
+    quitarFactura();
+    const vacia = sinFacturaVacia();
+    setPreparada(vacia);
+    setF(formularioDe(vacia));
+    setCambiarDestinatario(false);
+    setAMano(false);
+  };
+  const recibe = (d: { tipo: string; id: string; nombre: string; direccion?: string; email?: string }) => {
+    nombreDest.reiniciar();
+    setCambiarDestinatario(false);
+    cambiar({ destTipo: d.tipo, destId: d.id, destNombre: d.nombre, destDireccion: d.direccion ?? "", destEmail: d.email });
+  };
+  const recibeCliente = (c: Cliente) => recibe({
+    tipo: c.tipo_identificacion_sri, id: c.identificacion, nombre: c.razon_social,
+    direccion: /^s\/n$/i.test(c.direccion?.trim() ?? "") ? "" : c.direccion ?? "",
+    // Sin el campo no se ve su correo (contador): el backend usa el que tenga
+    email: "email" in c ? c.email ?? "" : undefined,
+  });
+  const recibeNadie = () => recibe({ tipo: "04", id: "", nombre: "", email: "" });
+  const agregarProducto = (codigo: string, descripcion: string) => {
+    const items = f?.items ?? [];
+    const ya    = codigo ? items.find(i => i.codigo === codigo) : undefined;
+    cambiar({ items: ya
+      ? items.map(i => (i === ya ? { ...i, cantidad: String(cantidadDe(i.cantidad) + 1) } : i))
+      : [...items, { n: Math.max(-1, ...items.map(i => i.n)) + 1, codigo, descripcion, cantidad: "1", enFactura: null }] });
   };
 
   // ── Nombre por cédula o RUC ─────────────────────────────────────────────────
@@ -243,7 +299,8 @@ export default function NuevaGuiaPage() {
     else cambiar({ transpId });
   };
   // El de la factura ya trae nombre: solo se busca si se escribió otro
-  const otroDestinatario = !!f && !!preparada && f.destId !== preparada.destinatario.identificacion;
+  const editarDestinatario = cambiarDestinatario || (!sinFactura && !preparada?.destinatario.nombre);
+  const otroDestinatario = editarDestinatario && !!f && !!preparada && f.destId !== preparada.destinatario.identificacion;
   const nombreDest = useBuscarNombre({
     tipo: otroDestinatario ? f.destTipo : "", identificacion: f?.destId ?? "", nombre: f?.destNombre ?? "",
     onNombre: (destNombre) => cambiar({ destNombre }),
@@ -258,7 +315,8 @@ export default function NuevaGuiaPage() {
 
   // ── Borrador ────────────────────────────────────────────────────────────────
   const datosBorrador = useMemo(() => ({ preparada, f, campos }), [preparada, f, campos]);
-  const borrador = useBorrador("GUI", datosBorrador, { vacio: !f, desactivado: !!docId });
+  const borrador = useBorrador("GUI", datosBorrador, {
+    vacio: !f || (sinFactura && !f.motivo && !f.transpId && !f.placa && !f.destId && !f.destNombre && !f.items.length), desactivado: !!docId });
   const seguirBorrador = () => {
     const d = borrador.recuperar();
     if (!d?.preparada || !d.f) return;
@@ -269,9 +327,12 @@ export default function NuevaGuiaPage() {
     setF({ ...d.f, inicio, fin: d.f.fin < inicio ? inicio : d.f.fin });
     setCampos(Array.isArray(d.campos) ? d.campos : []);
     setAMano(!!d.f.transpId && !guardados?.some(t => t.identificacion === d.f!.transpId));
+    setCambiarDestinatario(!d.preparada.factura && !!(d.f.destId || d.f.destNombre)
+      && (!d.f.destNombre || !!errorIdentificacion(d.f.destTipo, d.f.destId)));
+    if (!d.preparada.factura) return;
     // Cómo está la factura ahora y las guías que ya tiene, para los avisos
     api.get("/api/v1/app/documentos/guia/preparar", { params: { factura_id: d.preparada.factura.id, sandbox: enPruebas } })
-      .then(res => setPreparada(p => (p?.factura.id === res.data.data?.factura?.id ? { ...p!, factura: res.data.data.factura, guias: res.data.data.guias } : p)))
+      .then(res => setPreparada(p => (p?.factura && p.factura.id === res.data.data?.factura?.id ? { ...p, factura: res.data.data.factura, guias: res.data.data.guias } : p)))
       .catch(() => {});
   };
 
@@ -291,21 +352,21 @@ export default function NuevaGuiaPage() {
   const emitir = async () => {
     setError("");
     if (!f || !preparada) { setError("Elige la factura de la guía."); return; }
-    const falta = queFalta(f, preparada);
-    if (falta) { setError(falta); return; }
     if (!estabSelected || !ptoSelected) { setError("Elige el establecimiento y el punto de emisión."); return; }
+    const falta = queFalta({ ...f, partida }, preparada);
+    if (falta) { setError(falta); return; }
 
     const r = await em.enviar("/api/v1/app/documentos/emit/GUI", {
       establecimiento: estabSelected,
       punto_emision:   ptoSelected,
-      doc_origen_id:   preparada.factura.id,
+      doc_origen_id:   preparada.factura?.id,
       campos_adicionales: campos.filter(c => c.nombre && c.valor),
       guia: {
         transportista: { tipo_id: f.transpTipo, identificacion: f.transpId.trim(), nombre: f.transpNombre.trim() },
         placa:         f.placa,
         fecha_inicio:  f.inicio,
         fecha_fin:     f.fin,
-        dir_partida:   f.partida.trim(),
+        dir_partida:   partida.trim(),
         motivo:        f.motivo.trim(),
         conductor:     f.conductor.trim() || undefined,
         destinatario: {
@@ -315,7 +376,7 @@ export default function NuevaGuiaPage() {
         items: f.items.map(i => ({ codigo: i.codigo || undefined, descripcion: i.descripcion, cantidad: cantidadDe(i.cantidad) })),
       },
     }, { tipo: "GUI", porDefecto: "Error al emitir la guía de remisión." });
-    if (r) { borrador.borrar(); em.setResultado({ ...r, espera_factura: preparada.factura.en_espera ? preparada.factura.numero_doc : undefined }); }
+    if (r) { borrador.borrar(); em.setResultado({ ...r, espera_factura: preparada.factura?.en_espera ? preparada.factura.numero_doc : undefined }); }
   };
 
   if (empresa && !encendidas) {
@@ -345,11 +406,18 @@ export default function NuevaGuiaPage() {
             ? "Su PDF dirá «Pendiente de autorización» hasta que el SRI la autorice."
             : "Espera a que esté autorizada antes de salir."}
         </p>
+        {sinFactura && esVenta(f?.motivo ?? "") && (
+          <p className="mb-3 flex items-start gap-2 rounded-lg bg-presionado px-3 py-2 text-left text-xs text-tenue">
+            <FileText size={14} className="mt-0.5 shrink-0" aria-hidden />
+            Cuando emitas la factura, enlázala desde el detalle de esta guía.
+          </p>
+        )}
       </PantallaResultado>
     );
   }
 
-  const editarDestinatario = cambiarDestinatario || !preparada?.destinatario.nombre;
+  const esMiEmpresa   = sinFactura && !!f?.destId && f.destId === empresa?.ruc;
+  const otrosLocales  = pe.establecimientos.filter(e => e.codigo !== estabSelected && e.direccion);
   const hoy = hoyEC();
 
   return (
@@ -366,7 +434,8 @@ export default function NuevaGuiaPage() {
           <h2 className="mb-3 text-sm font-semibold text-texto">Resumen</h2>
           {f && preparada ? (
             <dl className="space-y-1.5 text-sm">
-              <Linea etiqueta="Factura"  valor={<span className="font-mono text-xs">{preparada.factura.numero_doc}</span>} />
+              <Linea etiqueta="Factura"  valor={preparada.factura ? <span className="font-mono text-xs">{preparada.factura.numero_doc}</span> : "Sin factura"} />
+              {sinFactura && <Linea etiqueta="Motivo" valor={f.motivo || "—"} />}
               <Linea etiqueta="Recibe"   valor={f.destNombre || "—"} />
               <Linea etiqueta="Lleva"    valor={f.transpNombre || "—"} />
               <Linea etiqueta="Placa"    valor={f.placa || "—"} />
@@ -392,7 +461,13 @@ export default function NuevaGuiaPage() {
         error,
       }}
     >
-      <DocOrigenSelector
+      {sinFactura ? (
+        <div className="flex items-center gap-3 rounded-xl border border-borde bg-superficie px-4 py-3">
+          <FileText size={16} className="shrink-0 text-acento" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm font-semibold text-texto">Guía sin factura</p>
+          <Boton variante="fantasma" tamano="sm" onClick={quitarFactura}>Elegir una factura</Boton>
+        </div>
+      ) : <DocOrigenSelector
         tiposDoc="FAC"
         tabla="emitidos"
         value={origen}
@@ -402,7 +477,17 @@ export default function NuevaGuiaPage() {
         sandbox={enPruebas}
         conEnEspera
         onNumero={(numero) => void cargar({ numero })}
-      />
+      />}
+
+      {!origen && !f && !cargando && opciones.length === 0 && (
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-borde bg-superficie p-4">
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="text-sm font-semibold text-texto">¿Todavía no hay factura?</h2>
+            <p className="mt-0.5 text-xs text-sutil">Para mover mercadería entre tus locales, en consignación o antes de facturar.</p>
+          </div>
+          <Boton variante="secundario" icono={<Truck size={16} />} onClick={empezarSinFactura}>Hacerla sin factura</Boton>
+        </section>
+      )}
 
       {errorCarga && (
         <p className="rounded-xl border border-peligro/20 bg-peligro-suave px-4 py-3 text-sm text-peligro-texto" role="alert">{errorCarga}</p>
@@ -426,7 +511,24 @@ export default function NuevaGuiaPage() {
 
       {!cargando && f && preparada && (
         <>
-          {preparada.factura.en_espera && (
+          {sinFactura && (
+            <section className="space-y-3 rounded-xl border border-borde bg-superficie p-4">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-texto">
+                <Info size={16} className="text-acento" aria-hidden /> Motivo del traslado
+              </h2>
+              <ChipsFiltro etiqueta="Motivos comunes" opciones={MOTIVOS} valor={f.motivo} onCambio={(motivo) => cambiar({ motivo })} />
+              <Entrada value={f.motivo} maxLength={300} aria-label="Motivo del traslado" placeholder="Elige uno o escríbelo"
+                       onChange={e => cambiar({ motivo: e.target.value })} />
+              {esVenta(f.motivo) && (
+                <p className="flex items-start gap-2 rounded-lg bg-alerta-suave px-3 py-2 text-xs text-alerta-texto" role="status">
+                  <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
+                  Si es una venta, la factura se emite al entregar o al cobrar, lo que ocurra primero.
+                </p>
+              )}
+            </section>
+          )}
+
+          {preparada.factura?.en_espera && (
             <div className="flex items-start gap-3 rounded-xl border border-alerta/20 bg-alerta-suave px-4 py-3" role="status">
               <Clock size={16} className="mt-0.5 shrink-0 text-alerta" aria-hidden />
               <div className="min-w-0 text-sm text-alerta-texto">
@@ -505,6 +607,23 @@ export default function NuevaGuiaPage() {
           </section>
 
           {/* ── Quien recibe ── */}
+          {sinFactura && !cambiarDestinatario && !f.destId ? (
+            <ClienteSelector
+              titulo="Quién recibe" clienteSelected={null} clienteNuevo={null}
+              onSelectCliente={recibeCliente} onClienteNuevo={() => {}} onClear={() => {}}
+              otras={<>
+                <Boton variante="secundario" tamano="sm" icono={<PencilLine size={14} />} onClick={() => setCambiarDestinatario(true)}>
+                  Escribir los datos
+                </Boton>
+                {empresa && (
+                  <Boton variante="secundario" tamano="sm" icono={<Building2 size={14} />}
+                         onClick={() => recibe({ tipo: "04", id: empresa.ruc, nombre: empresa.razon_social, email: "" })}>
+                    Mi empresa
+                  </Boton>
+                )}
+              </>}
+            />
+          ) : (
           <section className="space-y-3 rounded-xl border border-borde bg-superficie p-4">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-texto">
               <MapPin size={16} className="text-acento" aria-hidden /> Quién recibe
@@ -533,6 +652,9 @@ export default function NuevaGuiaPage() {
                              onChange={e => cambiar({ destNombre: e.target.value.toUpperCase() })} />
                   </Campo>
                 </div>
+                {sinFactura && (
+                  <Boton variante="fantasma" tamano="sm" icono={<Search size={14} />} onClick={recibeNadie}>Buscar entre tus clientes</Boton>
+                )}
               </>
             ) : (
               <div className="flex items-center gap-3 rounded-lg bg-presionado px-3 py-2.5">
@@ -540,19 +662,25 @@ export default function NuevaGuiaPage() {
                   <p className="truncate text-sm font-medium text-texto">{f.destNombre}</p>
                   <p className="text-xs text-sutil">{NOMBRE_TIPO_ID[f.destTipo] ?? "Identificación"} {f.destId}</p>
                 </div>
-                <Boton variante="fantasma" tamano="sm" onClick={() => setCambiarDestinatario(true)}>Cambiar</Boton>
+                <Boton variante="fantasma" tamano="sm" onClick={() => (sinFactura ? recibeNadie() : setCambiarDestinatario(true))}>Cambiar</Boton>
               </div>
             )}
             <Campo etiqueta="Dirección de entrega">
               <Entrada value={f.destDireccion} maxLength={300} onChange={e => cambiar({ destDireccion: e.target.value })} />
             </Campo>
-            {f.destEmail !== undefined && (
+            {esMiEmpresa && otrosLocales.length > 0 && (
+              <ChipsFiltro etiqueta="Tus otros locales" valor={f.destDireccion}
+                           opciones={otrosLocales.map(e => ({ valor: e.direccion, etiqueta: `${e.codigo} · ${e.nombre_comercial || e.direccion}` }))}
+                           onCambio={(destDireccion) => cambiar({ destDireccion })} />
+            )}
+            {f.destEmail !== undefined && !esMiEmpresa && (
               <Campo etiqueta="Correo" opcional ayuda={enPruebas ? "En pruebas no se envían correos."
                 : "Le llega la guía cuando el SRI la autoriza. Vacío: no se envía."}>
                 <Entrada teclado="email" value={f.destEmail} onChange={e => cambiar({ destEmail: e.target.value.toLowerCase() })} />
               </Campo>
             )}
           </section>
+          )}
 
           {/* ── Productos ── */}
           <section className="overflow-hidden rounded-xl border border-borde bg-superficie">
@@ -567,7 +695,10 @@ export default function NuevaGuiaPage() {
                 </Boton>
               )}
             </div>
-            {f.items.length === 0 && <p className="px-4 py-3 text-sm text-sutil">Quitaste todos los productos.</p>}
+            {sinFactura && <AgregarProducto onAgregar={agregarProducto} />}
+            {f.items.length === 0 && (
+              <p className="px-4 py-3 text-sm text-sutil">{sinFactura ? "Agrega lo que sale en este viaje." : "Quitaste todos los productos."}</p>
+            )}
             <ul className="divide-y divide-borde">
               {f.items.map(i => {
                 const cantidad = cantidadDe(i.cantidad);
@@ -575,9 +706,9 @@ export default function NuevaGuiaPage() {
                   <li key={i.n} className="flex items-center gap-3 px-4 py-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="break-words text-sm text-texto">{i.descripcion}</p>
-                      <p className={cantidad > i.enFactura ? "text-xs text-alerta-texto" : "text-xs text-sutil"}>
+                      <p className={i.enFactura !== null && cantidad > i.enFactura ? "text-xs text-alerta-texto" : "text-xs text-sutil"}>
                         {i.codigo && <span className="mr-2 font-mono">{i.codigo}</span>}
-                        {cantidad !== i.enFactura && `En la factura: ${i.enFactura}`}
+                        {i.enFactura !== null && cantidad !== i.enFactura && `En la factura: ${i.enFactura}`}
                       </p>
                     </div>
                     <div className="w-24 shrink-0">
@@ -595,8 +726,9 @@ export default function NuevaGuiaPage() {
           </section>
 
           {/* ── Ya viene lleno: plegado (abierto si falta la dirección de partida) ── */}
-          <Seccion titulo="Fechas, partida y motivo" icono={CalendarDays} abierta={!preparada.dir_partida}
-                   resumen={`${f.inicio === hoy ? "Hoy" : fechaCorta(f.inicio)} · ${f.motivo}`}>
+          <Seccion titulo={sinFactura ? "Fechas y partida" : "Fechas, partida y motivo"} icono={CalendarDays}
+                   abierta={!sinFactura && !preparada.dir_partida}
+                   resumen={`${f.inicio === hoy ? "Hoy" : fechaCorta(f.inicio)} · ${sinFactura ? partida : f.motivo}`}>
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <Campo etiqueta="Sale el">
@@ -608,11 +740,13 @@ export default function NuevaGuiaPage() {
                 </Campo>
               </div>
               <Campo etiqueta="Dirección de partida">
-                <Entrada value={f.partida} maxLength={300} onChange={e => cambiar({ partida: e.target.value })} />
+                <Entrada value={partida} maxLength={300} onChange={e => cambiar({ partida: e.target.value })} />
               </Campo>
-              <Campo etiqueta="Motivo del traslado">
-                <Entrada value={f.motivo} maxLength={300} onChange={e => cambiar({ motivo: e.target.value })} />
-              </Campo>
+              {!sinFactura && (
+                <Campo etiqueta="Motivo del traslado">
+                  <Entrada value={f.motivo} maxLength={300} onChange={e => cambiar({ motivo: e.target.value })} />
+                </Campo>
+              )}
             </div>
           </Seccion>
 
@@ -628,6 +762,56 @@ function Linea({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode }
     <div className="flex justify-between gap-4">
       <dt className="shrink-0 text-tenue">{etiqueta}</dt>
       <dd className="min-w-0 break-words text-right text-texto">{valor}</dd>
+    </div>
+  );
+}
+
+/** Guía sin factura: un producto del catálogo o, si no está, lo que se escribió. */
+function AgregarProducto({ onAgregar }: { onAgregar: (codigo: string, descripcion: string) => void }) {
+  const [texto, setTexto] = useState("");
+  // Con el texto que se buscó: Enter no elige un resultado de lo que se escribió antes
+  const [hallados, setHallados] = useState<{ de: string; lista: { codigo?: string | null; descripcion: string }[] }>({ de: "", lista: [] });
+  const q     = texto.trim();
+  const lista = q.length >= 2 && hallados.de === q ? hallados.lista.slice(0, 6) : [];
+
+  useEffect(() => {
+    if (q.length < 2) return;
+    let vivo = true;
+    const t = setTimeout(() => {
+      api.get("/api/v1/app/productos/buscar", { params: { q } })
+        .then(res => { if (vivo) setHallados({ de: q, lista: res.data.data ?? [] }); })
+        .catch(() => {});
+    }, 300);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [q]);
+
+  const agregar = (codigo: string, descripcion: string) => { onAgregar(codigo, descripcion); setTexto(""); };
+
+  return (
+    <div className="space-y-2 border-b border-borde px-4 py-3">
+      <Entrada
+        teclado="buscar" value={texto} maxLength={100} prefijo={<Search size={16} />}
+        placeholder="Buscar en tu catálogo o escribir el producto…" aria-label="Agregar producto"
+        onChange={e => setTexto(e.target.value)}
+        onKeyDown={e => {
+          if (e.key !== "Enter" || e.ctrlKey || e.metaKey || !q) return;
+          e.preventDefault();
+          if (lista[0]) agregar(lista[0].codigo ?? "", lista[0].descripcion); else agregar("", q);
+        }}
+      />
+      {lista.length > 0 && (
+        <div className="-mx-4 divide-y divide-borde">
+          {lista.map((p, n) => (
+            <FilaLista key={n} titulo={p.descripcion} subtitulo={p.codigo || undefined}
+                       onClick={() => agregar(p.codigo ?? "", p.descripcion)} />
+          ))}
+        </div>
+      )}
+      {q && (
+        <Boton variante="secundario" tamano="sm" icono={<Plus size={14} />} onClick={() => agregar("", q)}>
+          <span className="max-w-56 truncate">Agregar «{q}»</span>
+        </Boton>
+      )}
     </div>
   );
 }

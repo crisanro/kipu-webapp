@@ -102,8 +102,9 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
 
   const copiarClave = () => { if (factura.clave_acceso) copiar(factura.clave_acceso, "Clave de acceso copiada"); };
 
-  // La guía va al SRI después de su factura: mientras espera no hay nada que consultar ni reenviar
-  const origen      = factura.tipo_doc === "GUI" ? factura.doc_origen_emitido : null;
+  // La guía va al SRI después de su factura (no la que se enlazó después): mientras espera
+  // no hay nada que consultar ni reenviar
+  const origen      = factura.tipo_doc === "GUI" && !factura.guia_sin_factura ? factura.doc_origen_emitido : null;
   const guiaEspera  = factura.estado_sri === "FIRMADO" && FACTURA_EN_ESPERA.includes(origen?.estado_sri);
   const sinEnviar   = factura.estado_sri === "DEVUELTA" && noSeEnvio(factura.mensajes_sri);
   const sinAcciones = guiaEspera || (sinEnviar && origen?.estado_sri !== "AUTORIZADO");

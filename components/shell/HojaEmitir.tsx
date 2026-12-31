@@ -32,7 +32,7 @@ const OPCIONES: Opcion[] = [
   { href: "/documentos/emitir/ndb", etiqueta: "Nota de débito",  detalle: "Cobra un valor adicional",       icono: FilePlus },
   { href: "/documentos/emitir/liq", etiqueta: "Liquidación",     detalle: "Compra a quien no factura",      icono: ShoppingBag, requierePro: true },
   { href: "/documentos/emitir/ret", etiqueta: "Retención",       detalle: "Retén impuestos a un proveedor", icono: Percent, requierePro: true, requiereRetenciones: true },
-  { href: "/documentos/emitir/gui", etiqueta: "Guía de remisión", detalle: "Lleva mercadería facturada",   icono: Truck, requierePro: true, requiereGuias: true },
+  { href: "/documentos/emitir/gui", etiqueta: "Guía de remisión", detalle: "Lleva mercadería a otro lugar", icono: Truck, requierePro: true, requiereGuias: true },
   { href: "/proformas/nueva",       etiqueta: "Proforma",        detalle: "Cotización sin valor tributario", icono: ClipboardList },
 ];
 
