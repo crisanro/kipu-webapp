@@ -27,11 +27,12 @@ import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import { Campo, Entrada } from "@/components/ui/Campo";
 import ChipsFiltro from "@/components/ui/ChipsFiltro";
-import { EsqueletoFilas } from "@/components/ui/Esqueleto";
+import { Esqueleto, EsqueletoFilas } from "@/components/ui/Esqueleto";
 import FilaLista from "@/components/ui/FilaLista";
 import Seccion from "@/components/ui/Seccion";
 import CamposAdicionales, { type CampoAdicional } from "../components/CamposAdicionales";
 import DocOrigenSelector, { type DocOrigen } from "../components/DocOrigenSelector";
+import TransportistaSelector, { cargarTransportistas, type Transportista } from "../components/TransportistaSelector";
 import EmisionLayout from "../components/EmisionLayout";
 import PantallaResultado from "../components/PantallaResultado";
 import PuntoEmision from "../components/PuntoEmision";
@@ -143,6 +144,10 @@ export default function NuevaGuiaPage() {
   const [sinPlan,    setSinPlan]    = useState(false);
   const [cambiarDestinatario, setCambiarDestinatario] = useState(false);
 
+  // Transportistas ya usados (null: cargando). aMano: se escribe uno que no está
+  const [guardados, setGuardados] = useState<Transportista[] | null>(null);
+  const [aMano,     setAMano]     = useState(false);
+
   const cambiar = (c: Partial<Formulario>) => { setError(""); setF(x => (x ? { ...x, ...c } : x)); };
 
   const pe = usePuntoEmision(preparada?.factura.numero_doc ?? null);
@@ -164,6 +169,7 @@ export default function NuevaGuiaPage() {
       setF(formularioDe(datos));
       setOrigen(origenDe(datos));
       setCambiarDestinatario(false);
+      setAMano(false);
     } catch (e) {
       if (n !== pedido.current) return;
       setOrigen(null);
@@ -184,11 +190,21 @@ export default function NuevaGuiaPage() {
     return () => clearTimeout(t);
   }, [docId, conPlan, encendidas, cargar]);
 
-  // Con mouse, directo a la placa (en el celular abriría el teclado sin pedirlo)
-  const facturaId = preparada?.factura.id;
+  // Al entrar y otra vez después de cada guía (la recién emitida guarda al suyo)
+  const emitida = !!resultado;
   useEffect(() => {
-    if (facturaId && window.matchMedia("(pointer: fine)").matches) document.getElementById("guia-placa")?.focus();
-  }, [facturaId]);
+    if (!conPlan || !encendidas || emitida) return;
+    let vivo = true;
+    void cargarTransportistas().then(lista => { if (vivo) setGuardados(lista); });
+    return () => { vivo = false; };
+  }, [conPlan, encendidas, emitida, empresa?.id]);
+
+  // Sin guardados y con mouse, directo a escribirlo (en el celular abriría el teclado sin pedirlo)
+  const facturaId    = preparada?.factura.id;
+  const sinGuardados = guardados?.length === 0;
+  useEffect(() => {
+    if (facturaId && sinGuardados && window.matchMedia("(pointer: fine)").matches) document.getElementById("guia-transportista")?.focus();
+  }, [facturaId, sinGuardados]);
 
   const quitarFactura = () => {
     pedido.current++;
@@ -203,10 +219,29 @@ export default function NuevaGuiaPage() {
   };
 
   // ── Nombre por cédula o RUC ─────────────────────────────────────────────────
+  // El guardado ya trae su nombre: no se busca
+  const guardado = guardados?.find(t => t.identificacion === f?.transpId);
   const nombreTransp = useBuscarNombre({
-    tipo: f?.transpTipo ?? "", identificacion: f?.transpId ?? "", nombre: f?.transpNombre ?? "",
+    tipo: guardado ? "" : f?.transpTipo ?? "", identificacion: f?.transpId ?? "", nombre: f?.transpNombre ?? "",
     onNombre: (transpNombre) => cambiar({ transpNombre }),
   });
+  const elegirTransportista = (t: Transportista, placa = t.placas[0] ?? "") => {
+    nombreTransp.reiniciar();
+    setAMano(false);
+    cambiar({ transpTipo: t.tipo_id, transpId: t.identificacion, transpNombre: t.nombre, placa });
+  };
+  const otroTransportista = (escribir: boolean) => {
+    nombreTransp.reiniciar();
+    setAMano(escribir);
+    cambiar({ transpTipo: "04", transpId: "", transpNombre: "", placa: "" });
+  };
+  const escribirIdTransportista = (transpId: string) => {
+    nombreTransp.reiniciar();
+    // Se escribió la de uno guardado: se usa ese, con la placa que ya se haya puesto
+    const conocido = guardados?.find(t => t.identificacion === transpId);
+    if (conocido) elegirTransportista(conocido, f?.placa || conocido.placas[0]);
+    else cambiar({ transpId });
+  };
   // El de la factura ya trae nombre: solo se busca si se escribió otro
   const otroDestinatario = !!f && !!preparada && f.destId !== preparada.destinatario.identificacion;
   const nombreDest = useBuscarNombre({
@@ -233,6 +268,7 @@ export default function NuevaGuiaPage() {
     setOrigen(origenDe(d.preparada));
     setF({ ...d.f, inicio, fin: d.f.fin < inicio ? inicio : d.f.fin });
     setCampos(Array.isArray(d.campos) ? d.campos : []);
+    setAMano(!!d.f.transpId && !guardados?.some(t => t.identificacion === d.f!.transpId));
     // Cómo está la factura ahora y las guías que ya tiene, para los avisos
     api.get("/api/v1/app/documentos/guia/preparar", { params: { factura_id: d.preparada.factura.id, sandbox: enPruebas } })
       .then(res => setPreparada(p => (p?.factura.id === res.data.data?.factura?.id ? { ...p!, factura: res.data.data.factura, guias: res.data.data.guias } : p)))
@@ -240,6 +276,7 @@ export default function NuevaGuiaPage() {
   };
 
   const reset = () => {
+    setAMano(false);
     pe.reiniciar();
     em.reiniciar();
     quitarFactura();
@@ -426,27 +463,41 @@ export default function NuevaGuiaPage() {
             <h2 className="flex items-center gap-2 text-sm font-semibold text-texto">
               <Truck size={16} className="text-acento" aria-hidden /> Transporte
             </h2>
+            {guardados === null ? <Esqueleto className="h-16 rounded-lg" /> : (
+              <TransportistaSelector
+                lista={guardados} elegido={guardado} aMano={aMano} onLista={setGuardados}
+                onElegir={elegirTransportista}
+                onCambiar={() => otroTransportista(false)}
+                onOtro={() => otroTransportista(true)}
+              >
+                <ChipsFiltro
+                  etiqueta="Tipo de identificación del transportista"
+                  opciones={TIPOS_ID}
+                  valor={f.transpTipo}
+                  onCambio={(transpTipo) => { nombreTransp.reiniciar(); cambiar({ transpTipo, transpId: "" }); }}
+                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <CampoIdentificacion
+                    id="guia-transportista" de="del transportista" tipo={f.transpTipo} valor={f.transpId} busqueda={nombreTransp}
+                    onCambio={escribirIdTransportista}
+                  />
+                  <Campo etiqueta="Nombre del transportista">
+                    <Entrada teclado="nombre" value={f.transpNombre} maxLength={300}
+                             onChange={e => cambiar({ transpNombre: e.target.value.toUpperCase() })} />
+                  </Campo>
+                </div>
+              </TransportistaSelector>
+            )}
             <Campo etiqueta="Placa" id="guia-placa">
               <Entrada value={f.placa} onChange={e => cambiar({ placa: limpiarPlaca(e.target.value) })}
                        placeholder="ABC1234" maxLength={20} autoCapitalize="characters" autoComplete="off"
                        spellCheck={false} className="font-mono" />
             </Campo>
-            <ChipsFiltro
-              etiqueta="Tipo de identificación del transportista"
-              opciones={TIPOS_ID}
-              valor={f.transpTipo}
-              onCambio={(transpTipo) => { nombreTransp.reiniciar(); cambiar({ transpTipo, transpId: "" }); }}
-            />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <CampoIdentificacion
-                de="del transportista" tipo={f.transpTipo} valor={f.transpId} busqueda={nombreTransp}
-                onCambio={(transpId) => { nombreTransp.reiniciar(); cambiar({ transpId }); }}
-              />
-              <Campo etiqueta="Nombre del transportista">
-                <Entrada teclado="nombre" value={f.transpNombre} maxLength={300}
-                         onChange={e => cambiar({ transpNombre: e.target.value.toUpperCase() })} />
-              </Campo>
-            </div>
+            {guardado && guardado.placas.length > 1 && (
+              <ChipsFiltro etiqueta="Placas guardadas de este transportista" valor={f.placa}
+                           opciones={guardado.placas.map(p => ({ valor: p, etiqueta: p }))}
+                           onCambio={(placa) => cambiar({ placa })} />
+            )}
             <Campo etiqueta="Conductor" opcional ayuda="Si maneja otra persona. Sale en la información adicional.">
               <Entrada teclado="nombre" value={f.conductor} maxLength={300}
                        onChange={e => cambiar({ conductor: e.target.value.toUpperCase() })} />
@@ -582,7 +633,8 @@ function Linea({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode }
 }
 
 /** Cédula, RUC… con la búsqueda del nombre (sola al completarla; la lupa, para reintentar). */
-function CampoIdentificacion({ de, tipo, valor, busqueda, onCambio, validar = true }: {
+function CampoIdentificacion({ id, de, tipo, valor, busqueda, onCambio, validar = true }: {
+  id?:       string;
   /** "del transportista": para el lector de pantalla (hay dos en la página). */
   de:        string;
   tipo:      string;
@@ -596,7 +648,7 @@ function CampoIdentificacion({ de, tipo, valor, busqueda, onCambio, validar = tr
   // Mientras se escribe no se marca error; sí cuando ya está completa
   const error    = validar && numerica && valor.length === largo ? errorIdentificacion(tipo, valor) : null;
   return (
-    <Campo etiqueta={NOMBRE_TIPO_ID[tipo] ?? "Identificación"} error={error}
+    <Campo id={id} etiqueta={NOMBRE_TIPO_ID[tipo] ?? "Identificación"} error={error}
            ayuda={busqueda.cargando ? "Buscando el nombre…" : busqueda.mensaje || undefined}>
       <div className="flex gap-2">
         <Entrada
