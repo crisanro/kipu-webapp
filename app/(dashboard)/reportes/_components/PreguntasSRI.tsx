@@ -105,6 +105,7 @@ const LABELS: Record<string, Record<string, string>> = {
 // Preguntas que requieren acción manual si son true
 const REQUIERE_MANUAL: Record<string, string> = {
   comercio_exterior:             "Tus exportaciones de servicios (408/418) y compras de activos fijos (501/521) ya están calculadas. Si tuviste importaciones o ventas de activos fijos, complétalas manualmente.",
+  tarifa_turismo:                "En el casillero 203 elige el decreto que fijó la tarifa reducida; las ventas y compras ya están calculadas.",
   ventas_activos_fijos:          "Completa los casilleros 402/412/422 manualmente.",
   compras_activos_fijos:         "Ya están en 501/511/521 las compras que marcaste como activo fijo. Revisa que no falte ninguna.",
   importaciones:                 "Completa los casilleros 504/514/524 manualmente.",

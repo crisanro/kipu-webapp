@@ -492,10 +492,10 @@ export default function NuevaRetPage() {
   const pe = usePuntoEmision(origenTipo === "liq_emitida" ? numeroDocOrigen(docOrigen) : null);
   const { estabSelected, ptoSelected } = pe;
 
-  // En producción, una retención genera la obligación del 103 (y del 104 si
+  // En producción, una retención genera la obligación del 103 (y de la 2042 / 2043 si
   // retiene IVA): se pide confirmar antes de emitir para evitar "pruebas" reales.
   const [confirmarProduccion, setConfirmarProduccion] = useState(false);
-  // Solo una retención de IVA con valor activa el 104: los códigos 7 y 8 (0%) no
+  // Solo una retención de IVA con valor activa esa declaración: los códigos 7 y 8 (0%) no
   const retieneIva = impuestos.some(i => i.codigo === "2" && i.valorRetenido > 0);
 
   const totalRetenido = r2(impuestos.reduce((s, i) => s + (i.valorRetenido || 0), 0));
@@ -1145,7 +1145,7 @@ export default function NuevaRetPage() {
 
       <CamposAdicionales campos={camposAdicionales} onChange={setCamposAdicionales} />
 
-      {/* En producción, confirmar: la retención genera la obligación del 103 (y del 104) */}
+      {/* En producción, confirmar: la retención genera la obligación del 103 (y de la 2042 / 2043 si retiene IVA) */}
       <Hoja
         abierta={confirmarProduccion && !submitting}
         onCerrar={() => setConfirmarProduccion(false)}
@@ -1160,7 +1160,8 @@ export default function NuevaRetPage() {
             <AlertTriangle size={16} className="mt-0.5 shrink-0 text-alerta" aria-hidden />
             <span>
               Esta retención te obliga a presentar el formulario 103 de {mesDelPeriodo(periodoFiscal)}
-              {retieneIva && <> y, por la retención de IVA, también el formulario 104 de ese mes</>}.
+              {retieneIva && <> y, por la retención de IVA, también la declaración{" "}
+                {empresa?.periodo_iva === "SEMESTRAL" ? "2043 (retenciones de IVA) de ese semestre" : "2042 (retenciones de IVA) de ese mes"}</>}.
             </span>
           </p>
           <p className="text-xs text-tenue">
