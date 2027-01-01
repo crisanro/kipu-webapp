@@ -1,6 +1,28 @@
 # Pendientes
 
-Actualizado el 2026-12-11. Todo el código está en GitHub (core, web y firmador); no queda nada sin subir. Lo de producción se prueba con el modo sandbox, no en local. Si algo de aquí ya está hecho, bórralo.
+Actualizado el 2027-01-01. Lo de producción se prueba con el modo sandbox, no en local. Si algo de aquí ya está hecho, bórralo. Las secciones de más abajo, desde "Base de datos", son la lista del 2026-12-11: puede haber cosas ya hechas.
+
+## Ahora
+
+### IVA en dos declaraciones (antes del 10 de enero)
+
+Resolución NAC-DGERCGC26-00000049: el IVA y las retenciones de IVA van en formularios separados, que se presentan y pagan juntos. Semestral 2021 y 2043 desde el segundo semestre de 2026; mensual 2011 y 2042 desde diciembre de 2026.
+
+Kipu ya muestra las cuatro, comparadas con las pantallas del SRI el 2027-01-01. Falta abrir el reporte de IVA de diciembre (o del segundo semestre) de una empresa real y comparar los montos con el SRI.
+
+### Guías de remisión (en producción, solo para mi empresa)
+
+1. Probar en sandbox: guía parcial, guía de una factura a consumidor final y el PDF con y sin factura. La de RIMPE negocio popular, con un contribuyente que lo sea.
+2. Al lanzar para todos: `GUIAS_EMISORES=todas` en Dokploy y quitar `oculto: true` del artículo de la guía en content/ayuda/articulos.ts.
+3. Preguntar al cliente que usa su propio sistema si lee el XML de Kipu: ahora viene dentro de `<comprobante>`, en el sobre de autorización del SRI.
+
+### Otras tareas
+
+- Abogado: términos 6.0 de Kipu Al Día (plan semestral). Landing: agregar el plan semestral.
+- Publicar la app nueva y la extensión 0.1.4 en las tiendas.
+- WooCommerce: probar con una key `kp_test_` real y enviarlo a WordPress.org.
+- Ver el PDF de una factura de 20 productos o más.
+- Transporte comercial (placa y código auxiliar de la ficha técnica 2.35): en espera hasta que se registre un transportista.
 
 ## Base de datos en producción
 
@@ -83,11 +105,8 @@ Reemplaza al proveedor de nombres: es nuestra copia del catastro público, por p
 - Escala (para cuando haya decenas de miles de empresas): el worker diario de declaraciones recorre empresa por empresa en un solo proceso (crear periodos y mandar avisos): hacerlo por lotes y en varios procesos, con los avisos por cola. Para millones: cola con ritmo para los límites de Anthropic, PgBouncer y réplicas de lectura.
 - Configuración → Impuestos: la pantalla fuerza IVA «Mensual» a los obligados a llevar contabilidad, pero los reportes y recordatorios usan lo configurado. Ajustar según la respuesta del contador (ver consultas). El régimen RIMPE elegido al crear la empresa tampoco cambia el periodo del IVA.
 - API pública sin rutas para listar compras recibidas: un integrador puede retener sobre una factura que no está en Kipu (la compra se registra sola), pero el id de una compra ya registrada solo lo ve en el panel o en el 409 de esa retención. Evaluar GET de recibidos en la API pública.
-- Encabezado de las 5 páginas de emisión: mostrar el ambiente efectivo, con un badge de otro color en pruebas.
-- Nueva RET: limpiar las ramas de "créditos" y "plan gratis" del recuadro del resumen; desde que la retención exige Kipu Pro o Al Día ya no se pueden ver (commit aparte).
 - kipu-core1 dashboard_service.py: health.suscripcion_activa usa sub_estado in ("ACTIVO","TRIAL") sin fechas, distinto de suscripcion_vigente (igual en ~15 sitios más). El trabajo de suscripciones manuales corre cada hora, así que el desfase es de una hora como mucho: se dejó a propósito. Unificarlo si alguien empieza a leerlo para decidir algo.
 - Formulario 103: calcular casilleros desde las RET emitidas (usar `casillero_103` del catálogo). Depende de las consultas al contador sobre el periodo del 103 y el casillero del 501.
-- Cupo mensual de la API: se lee y luego se suma (acceso.py); varias emisiones a la vez justo en el límite pueden pasarlo por unos pocos comprobantes. Menor.
 - Decidido NO borrar por ahora (revisar más adelante): los endpoints que solo usan los tests (`PATCH /productos/{id}/stock` y `GET /app/clientes/verificar-cliente/{id}`) y el webhook a n8n (`notifier_service.py`), que manda `"user_id": "None"` siempre: quitarlo o cambiarlo por `emisor_id`.
 - Opcionales chicos: el título «COMPROBANTE DE RETENCIÓN» en ticket de 80 mm se monta sobre el número (ya pasaba); dejar de mandar `emisor.ruc`, `razon_social` y `ambiente` a `/api/firmar` (el firmador no los lee); `TIPO_COLOR`/`TIPO_LABEL` de recibidos y el «hoy» de useSalud/configuración a una sola fuente; unificar los `toLocaleDateString` del admin.
 
@@ -111,6 +130,10 @@ Reemplaza al proveedor de nombres: es nuestra copia del catastro público, por p
 
 ## Consultas al contador
 
+- Casillero 624 (IVA pagado y no compensado que se carga al gasto de renta): ¿va ahí el IVA de las compras sin derecho a crédito, o solo el crédito que uno decide pasar al gasto? De eso depende la segunda pregunta previa; hoy Kipu pone «Sí» si hay compras sin derecho a crédito.
+- Quien no retuvo IVA, ¿presenta la 2043 (o la 2042) en cero?
+- Si el SRI está caído, ¿se puede trasladar mercadería con la guía firmada y todavía sin autorizar?
+- ¿Cómo y hasta cuándo se anula una guía de remisión?
 - ¿El 103 corresponde al periodoFiscal de la retención o al mes de emisión del comprobante de retención? (caso: compra a fin de mes, RET a inicio del mes siguiente)
 - Pago a Meta/Google con tarjeta: ¿retiene el IVA el comprador (LIQ + RET 100%) o la emisora de la tarjeta?
 - ¿En qué casillero del 103 va el 501 (pago al exterior)? Hoy está deducido, sin tabla oficial: 501A ↔ 421 por descripción idéntica, 501 ↔ 422/472.
