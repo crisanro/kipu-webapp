@@ -9,6 +9,8 @@
 //   - Elegido: una tarjeta con número, nombre, fecha y total; la X lo cambia.
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
+import { useAuthStore } from "@/store/auth.store";
+import { useSandboxStore } from "@/store/sandbox.store";
 import { Search, FileText, X, Loader2, Clock, FilePlus2, AlertTriangle } from "lucide-react";
 import { formatoNumeroDoc } from "@/lib/teclado";
 import Hoja from "@/components/ui/Hoja";
@@ -73,7 +75,7 @@ interface Props {
   externoNoDisponible?: string;
   /** Retención: el documento externo lleva su base e IVA y Kipu lo registra en Compras. */
   conCompra?: boolean;
-  /** Buscar entre los emitidos de prueba (guía de remisión: no mezcla pruebas y producción). */
+  /** Buscar entre los emitidos de prueba. Sin esto, según lo que se esté emitiendo: no se mezclan. */
   sandbox?: boolean;
   /** Ofrecer también los que esperan al SRI (guía de remisión). */
   conEnEspera?: boolean;
@@ -252,10 +254,13 @@ export default function DocOrigenSelector({
   nota,
   externoNoDisponible,
   conCompra = false,
-  sandbox = false,
+  sandbox: soloPruebas,
   conEnEspera = false,
   onNumero,
 }: Props) {
+  const enPruebas = useSandboxStore((s) => s.activo);
+  const ambiente  = useAuthStore((s) => s.empresa?.ambiente);
+  const sandbox   = soloPruebas ?? (enPruebas || (ambiente !== undefined && ambiente !== 2));
   const [query,    setQuery]    = useState("");
   const [results,  setResults]  = useState<DocOrigenKipu[]>([]);
   const [loading,  setLoading]  = useState(false);
