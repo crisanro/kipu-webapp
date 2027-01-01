@@ -131,7 +131,6 @@ Reemplaza al proveedor de nombres: es nuestra copia del catastro público, por p
 ## Consultas al contador
 
 - Casillero 624 (IVA pagado y no compensado que se carga al gasto de renta): ¿va ahí el IVA de las compras sin derecho a crédito, o solo el crédito que uno decide pasar al gasto? De eso depende la segunda pregunta previa; hoy Kipu pone «Sí» si hay compras sin derecho a crédito.
-- Quien no retuvo IVA, ¿presenta la 2043 (o la 2042) en cero?
 - Si el SRI está caído, ¿se puede trasladar mercadería con la guía firmada y todavía sin autorizar?
 - ¿Cómo y hasta cuándo se anula una guía de remisión?
 - ¿El 103 corresponde al periodoFiscal de la retención o al mes de emisión del comprobante de retención? (caso: compra a fin de mes, RET a inicio del mes siguiente)
