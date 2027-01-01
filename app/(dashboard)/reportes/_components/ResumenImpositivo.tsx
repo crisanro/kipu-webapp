@@ -40,6 +40,8 @@ interface CasillerosResumen {
 
 interface Props {
   tipo: "IVA" | "RENTA" | "ATS";
+  /** IVA: cómo se llama la declaración (desde diciembre de 2026, "Declaración 2011" o "2021"). */
+  formulario?: string;
   casilleros: CasillerosResumen;
   camposManuales?: CampoManual[];
   valoresGuardados?: Record<string, number>;
@@ -179,6 +181,7 @@ type Ajustable = "605" | "606" | "625";
 
 export default function ResumenImpositivo({
   tipo,
+  formulario = "Formulario 104",
   casilleros,
   valoresGuardados = {},
   onGuardar,
@@ -232,7 +235,7 @@ export default function ResumenImpositivo({
           <div className="px-4 py-3 flex items-center justify-between border-b border-borde">
             <div>
               <p className="text-sm font-semibold text-texto">Resumen Impositivo</p>
-              <p className="text-xs text-sutil">Agente de Percepción del IVA (Formulario 104)</p>
+              <p className="text-xs text-sutil">Agente de Percepción del IVA ({formulario})</p>
             </div>
             {onGuardar && (
               <button

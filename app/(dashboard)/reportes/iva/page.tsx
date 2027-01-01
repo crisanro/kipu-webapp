@@ -21,11 +21,65 @@ import ElegirPeriodo       from "../_components/ElegirPeriodo";
 import Alertas104          from "../_components/Alertas104";
 import AyudaAlDia          from "../_components/AyudaAlDia";
 import RevisionIa          from "../_components/RevisionIa";
+import CeldaCasillero      from "../_components/CeldaCasillero";
 import { detalleError } from "@/lib/errores";
 import { montoEC } from "@/lib/dinero";
 import { ModalConfirmar } from "@/components/DeclaracionWidget";
 import { MESES } from "@/lib/fecha";
 import { Girando } from "@/components/ui/Esqueleto";
+
+// Desde diciembre de 2026 (o el 2do semestre) el SRI pide dos declaraciones: la del IVA y la
+// de las retenciones de IVA (Res. NAC-DGERCGC26-00000049). null = el período va en una sola.
+interface DosDeclaraciones {
+  iva:         { codigo: string; requiere_informar: boolean; a_pagar: number };
+  retenciones: { codigo: string; requiere_informar: boolean; a_pagar: number; casilleros: Record<string, number> };
+}
+
+// Mismo texto y orden que el formulario de retenciones de IVA (2042 / 2043) en el portal del SRI
+const CASILLEROS_RETENCIONES: [string, string][] = [
+  ["721", "Retención del 10%"], ["723", "Retención del 20%"], ["725", "Retención del 30%"],
+  ["727", "Retención del 50%"], ["729", "Retención del 70%"], ["731", "Retención del 100%"],
+];
+
+function DeclaracionRetenciones({ datos, cada }: { datos: DosDeclaraciones["retenciones"]; cada: string }) {
+  const si = datos.requiere_informar;
+  return (
+    <section className="overflow-hidden rounded-xl border border-borde bg-superficie">
+      <div className="border-b border-borde px-4 py-3">
+        <h2 className="text-sm font-semibold text-texto">Declaración {datos.codigo}: Retenciones de IVA {cada}</h2>
+        <p className="text-xs text-sutil">El IVA que tú retuviste a tus proveedores</p>
+      </div>
+      <div className="flex items-start gap-3 border-b border-borde px-4 py-3">
+        <p className="flex-1 text-xs font-medium text-texto">¿Requiere informar valores en su declaración de este período?</p>
+        <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-bold ${si ? "bg-exito/10 text-exito" : "bg-texto/5 text-sutil"}`}>
+          {si ? "SÍ" : "NO"}
+        </span>
+      </div>
+      {si ? (
+        <div className="space-y-3 p-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {CASILLEROS_RETENCIONES.map(([num, label]) => (
+              <CeldaCasillero key={num} tono="alerta" num={num} label={label}
+                              value={datos.casilleros[num] ?? 0} warning={(datos.casilleros[num] ?? 0) > 0} />
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <CeldaCasillero tono="alerta" num="799" label="Total impuesto retenido" value={datos.casilleros["799"] ?? 0} />
+            <CeldaCasillero tono="alerta" num="801" label="Total impuesto a pagar por retención" value={datos.a_pagar} highlight />
+          </div>
+          <p className="text-xs text-sutil">
+            Kipu no calcula el 733 (servicios digitales pagados al exterior) ni el 734 (retención de IVA en
+            ventas, diferentes porcentajes). Si tienes valores ahí, complétalos en el SRI.
+          </p>
+        </div>
+      ) : (
+        <p className="px-4 py-3 text-xs text-sutil">
+          No emitiste retenciones de IVA en Kipu en este período. Si retuviste con otro sistema, responde Sí e ingrésalas en el SRI.
+        </p>
+      )}
+    </section>
+  );
+}
 
 /** "2026-10-26" → "26 de octubre de 2026" sin pasar por Date */
 function fechaLarga(ymd?: string) {
@@ -198,7 +252,12 @@ function ReporteIVA({ periodo }: { periodo: string }) {
   const casCompras = reporte?.compras?.casilleros ?? {};
   const casResumen = reporte?.resumen?.casilleros ?? {};
 
-  // 859 = total consolidado del formulario (IVA en ventas + retenciones que efectuaste)
+  const dos: DosDeclaraciones | null = reporte?.dos_declaraciones ?? null;
+  const semestral = reporte?.periodo?.tipo === "SEMESTRAL";
+  const cada      = semestral ? "semestral" : "mensual";
+
+  // 859 = total consolidado (IVA en ventas + retenciones que efectuaste): con dos
+  // declaraciones, lo que se paga entre las dos
   const ivaAPagar  = casResumen["859"] ?? 0;
   const saldoFavor = (casResumen["615"] ?? 0) + (casResumen["617"] ?? 0);   // pasa al próximo periodo
 
@@ -387,12 +446,43 @@ function ReporteIVA({ periodo }: { periodo: string }) {
         </div>
       </div>
 
+      {/* Dos declaraciones en el SRI: cuáles son y cuánto se paga en cada una */}
+      {dos && (
+        <div className="rounded-xl border border-acento/20 bg-acento/10 px-4 py-3">
+          <p className="text-sm font-semibold text-texto">{semestral ? "Este semestre" : "Este mes"} el SRI pide dos declaraciones</p>
+          <p className="mt-0.5 text-xs text-tenue">
+            Preséntalas y págalas juntas{decl?.vencimiento ? `, hasta el ${fechaLarga(decl.vencimiento)}` : ", con el mismo vencimiento"}.
+          </p>
+          <dl className="mt-2 space-y-1 text-xs text-texto">
+            <div className="flex justify-between gap-3">
+              <dt>{dos.iva.codigo} · IVA {cada}</dt>
+              <dd className="font-semibold tabular-nums">${montoEC(dos.iva.a_pagar)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt>{dos.retenciones.codigo} · Retenciones de IVA {cada}</dt>
+              <dd className="font-semibold tabular-nums">${montoEC(dos.retenciones.a_pagar)}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
+
       {/* Revisión con IA: Kipu calcula, la IA solo explica y señala (a pedido) */}
       {!esDemo && <RevisionIa tipo="IVA" periodo={periodo} />}
 
       {/* Preguntas SRI */}
       {reporte?.preguntas && (
-        <PreguntasSRI preguntas={reporte.preguntas} tipo="IVA" />
+        <PreguntasSRI
+          tipo="IVA"
+          // Con dos declaraciones, las retenciones que hiciste no cuentan en la del IVA. La 2021
+          // no pregunta por exportaciones ni financiamiento; la 2011 de un mes sin tarifa de
+          // turismo (diciembre de 2026) no la pregunta: en el mensual solo sale si hubo.
+          preguntas={dos
+            ? { ...reporte.preguntas, requiere_informar: dos.iva.requiere_informar, ha_realizado_retenciones: undefined,
+                ...(semestral
+                  ? { exportaciones: undefined, financiamiento_directo: undefined }
+                  : { tarifa_turismo: reporte.preguntas.tarifa_turismo || undefined }) }
+            : reporte.preguntas}
+        />
       )}
 
       {/* Ventas */}
@@ -411,29 +501,34 @@ function ReporteIVA({ periodo }: { periodo: string }) {
         />
       )}
 
-      {/* Retenciones */}
-      <SeccionRetenciones
-        modo="IVA"
-        retEmitidas={{
-          desglose:   reporte?.retenciones_emitidas?.desglose   ?? [],
-          casilleros: reporte?.retenciones_emitidas?.casilleros ?? {},
-        }}
-        retRecibidas={{
-          casilleros: reporte?.retenciones_recibidas?.casilleros ?? {},
-        }}
-      />
+      {/* Retenciones. Con dos declaraciones, las que tú hiciste van en la suya, más abajo */}
+      {(!dos || (reporte?.retenciones_recibidas?.casilleros?.["609"] ?? 0) > 0) && (
+        <SeccionRetenciones
+          modo="IVA"
+          retEmitidas={dos ? undefined : {
+            desglose:   reporte?.retenciones_emitidas?.desglose   ?? [],
+            casilleros: reporte?.retenciones_emitidas?.casilleros ?? {},
+          }}
+          retRecibidas={{
+            casilleros: reporte?.retenciones_recibidas?.casilleros ?? {},
+          }}
+        />
+      )}
 
       {/* Resumen impositivo */}
       {reporte?.resumen && (
         <ResumenImpositivo
           tipo="IVA"
-          casilleros={reporte.resumen.casilleros ?? {}}
+          formulario={dos ? `Declaración ${dos.iva.codigo}` : undefined}
+          casilleros={dos ? { ...casResumen, "801": 0, "859": dos.iva.a_pagar } : casResumen}
           camposManuales={reporte.resumen.campos_manuales ?? []}
           valoresGuardados={data?.campos_manuales_valores ?? reporte?.campos_manuales_valores ?? {}}
           onGuardar={esDemo ? undefined : guardarCamposManuales}
           saldos={reporte.resumen.saldos}
         />
       )}
+
+      {dos && <DeclaracionRetenciones datos={dos.retenciones} cada={cada} />}
 
       {/* Documentos incluidos */}
       {!esDemo && (
@@ -468,7 +563,8 @@ function ReporteIVA({ periodo }: { periodo: string }) {
         >
           <p className="text-sm font-medium mb-1 text-texto">¿Ya declaraste en el SRI?</p>
           <p className="text-xs mb-3 text-sutil">
-            Marca {periodoFmt} como declarado para mantener tu historial al día.
+            {dos ? `Cuando hayas presentado las dos (${dos.iva.codigo} y ${dos.retenciones.codigo}), marca` : "Marca"} {periodoFmt} como
+            declarado para mantener tu historial al día.
             Esto no declara por ti: solo registra que ya lo hiciste en el portal del SRI.
           </p>
           <button
