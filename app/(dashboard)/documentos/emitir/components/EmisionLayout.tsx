@@ -20,9 +20,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, FileClock, X } from "lucide-react";
+import { AlertTriangle, FileClock, FlaskConical, X } from "lucide-react";
 import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
+import { InsigniaEstado } from "@/components/ui/InsigniaEstado";
 import { dosDecimales } from "@/lib/dinero";
 import { hayEmisionSinConfirmar, tieneAccesoAEmitir } from "@/lib/emision";
 import { useAuthStore } from "@/store/auth.store";
@@ -134,7 +135,14 @@ export default function EmisionLayout({
   // Con el sandbox encendido se emite en pruebas aunque la empresa esté en producción
   const sandbox = useSandboxStore((s) => s.activo);
   const enProduccion = empresa?.ambiente === 2 && !sandbox;
-  const textoSubtitulo = subtitulo ?? (empresa && <>{empresa.razon_social} · {enProduccion ? "Producción" : "Pruebas"}</>);
+  const textoSubtitulo = subtitulo ?? (empresa && (
+    <span className="flex items-center gap-2">
+      <span className="min-w-0 truncate">{empresa.razon_social}</span>
+      <InsigniaEstado tono={enProduccion ? "exito" : "sandbox"} icono={enProduccion ? undefined : FlaskConical} className="shrink-0">
+        {enProduccion ? "Producción" : "Pruebas"}
+      </InsigniaEstado>
+    </span>
+  ));
   // Al abrir: ¿quedó un envío sin respuesta (se cortó la conexión, se cerró la app)?
   const [sinConfirmar, setSinConfirmar] = useState(() =>
     typeof window !== "undefined" && !!tiposEmision?.length && hayEmisionSinConfirmar(tiposEmision));
