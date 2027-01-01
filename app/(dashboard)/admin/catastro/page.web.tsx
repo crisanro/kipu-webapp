@@ -6,6 +6,8 @@
 // backend, que las pasa a R2: el navegador nunca habla con R2.
 // "Por provincia" avisa cuando los datos de una provincia pasan de N días (el SRI
 // publica cada mes): nuestro catastro es una copia y se queda viejo si no se sube.
+// Con la actualización automática encendida (CATASTRO_AUTOMATICO en el backend) el
+// worker pregunta al SRI cada día e importa lo nuevo; "Revisar ahora" no espera.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -37,6 +39,14 @@ interface Importacion {
   creado_en:                   string;
   iniciado_en:                 string | null;
   terminado_en:                string | null;
+  publicado_sri:               string | null;   // solo las automáticas: cuándo la publicó el SRI
+}
+
+/** La revisión diaria del SRI que hace el worker. */
+interface Automatico {
+  activo: boolean;
+  pedida: boolean;               // "Revisar ahora" pulsado y el worker aún no lo hizo
+  ultima_revision: { revisado_en: string; nuevas: string[]; sin_respuesta: string[] } | null;
 }
 
 /** Qué tan al día está una provincia: su última importación terminada. */
@@ -66,6 +76,8 @@ const ESTADO: Record<Importacion["estado"], { texto: string; color: string }> = 
 
 const EN_CURSO: Importacion["estado"][] = ["subiendo", "pendiente", "procesando"];
 const INTENTOS_POR_PARTE = 3;
+const ACTUALIZAR_CADA_MS = 5 * 60 * 1000;
+const ESPERA_REVISION_MS = 45 * 1000;      // el worker mira cada 30 s si se la pidieron
 
 const numero = (n: number) => n.toLocaleString("es-EC");
 const fecha = (iso: string) =>
@@ -79,6 +91,7 @@ const dia = (iso: string) => {
 
 type Lectura = {
   lista?: Importacion[]; total?: number; provincias?: Provincia[]; diasViejo?: number;
+  automatico?: Automatico;
   error?: string; prohibido?: boolean;
 };
 
@@ -86,7 +99,8 @@ async function leer(): Promise<Lectura> {
   try {
     const res = await api.get("/api/v1/admin/catastro/importaciones");
     return { lista: res.data.data ?? [], total: res.data.rucs_en_catastro_aprox ?? 0,
-             provincias: res.data.provincias ?? [], diasViejo: res.data.dias_catastro_viejo };
+             provincias: res.data.provincias ?? [], diasViejo: res.data.dias_catastro_viejo,
+             automatico: res.data.automatico };
   } catch (e) {
     const status = (e as { response?: { status?: number } })?.response?.status;
     if (status === 403) return { prohibido: true };
@@ -133,6 +147,8 @@ export default function AdminCatastroPage() {
   const [ocupado,   setOcupado]   = useState<number | null>(null);
   const [provincias, setProvincias] = useState<Provincia[]>([]);
   const [diasViejo,  setDiasViejo]  = useState<number | null>(null);
+  const [automatico, setAutomatico] = useState<Automatico | null>(null);
+  const [pidiendo,   setPidiendo]   = useState(false);
   const viejas = provincias.filter((p) => p.vieja);
 
   const subiendo = subidas.some((s) => s.estado === "esperando" || s.estado === "subiendo");
@@ -144,6 +160,7 @@ export default function AdminCatastroPage() {
     if (r.total !== undefined) setTotal(r.total);
     if (r.provincias) setProvincias(r.provincias);
     if (r.diasViejo !== undefined) setDiasViejo(r.diasViejo);
+    if (r.automatico) setAutomatico(r.automatico);
     setError(r.error ?? null);
     setCargando(false);
   }, [router]);
@@ -159,12 +176,20 @@ export default function AdminCatastroPage() {
     return () => { vivo = false; };
   }, [aplicar]);
 
-  // Mientras algo se sube o se procesa, el historial se actualiza solo
+  // Mientras algo se sube o se procesa, el historial se actualiza solo (sin apuro: está el botón)
   useEffect(() => {
     if (!hayEnCurso) return;
-    const t = setInterval(() => leer().then(aplicar), 10000);
+    const t = setInterval(() => leer().then(aplicar), ACTUALIZAR_CADA_MS);
     return () => clearInterval(t);
   }, [hayEnCurso, aplicar]);
+
+  // Tras "Revisar ahora", una sola lectura cuando el worker ya debió hacerla
+  const pedida = automatico?.pedida ?? false;
+  useEffect(() => {
+    if (!pedida) return;
+    const t = setTimeout(() => leer().then(aplicar), ESPERA_REVISION_MS);
+    return () => clearTimeout(t);
+  }, [pedida, aplicar]);
 
   // Cerrar la pestaña corta la subida
   useEffect(() => {
@@ -202,9 +227,24 @@ export default function AdminCatastroPage() {
     }
   };
 
+  const revisarAhora = async () => {
+    setPidiendo(true);
+    setError(null);
+    try {
+      await api.post("/api/v1/admin/catastro/revisar-ahora");
+      setAutomatico((a) => a && { ...a, pedida: true });
+    } catch (e) {
+      setError(detalleError(e, "No se pudo pedir la revisión."));
+    } finally {
+      setPidiendo(false);
+    }
+  };
+
   const accion = async (imp: Importacion, tipo: "reintentar" | "descartar") => {
     if (tipo === "descartar" &&
-        !window.confirm(`¿Descartar ${imp.archivo}? Se borra el archivo subido; el catastro no cambia.`)) return;
+        !window.confirm(imp.publicado_sri
+          ? `¿Descartar ${imp.archivo}? Esta versión no se importará; la próxima que publique el SRI, sí.`
+          : `¿Descartar ${imp.archivo}? Se borra el archivo subido; el catastro no cambia.`)) return;
     setOcupado(imp.id);
     setError(null);
     try {
@@ -264,7 +304,48 @@ export default function AdminCatastroPage() {
         <p className="text-xs rounded-lg px-3 py-2 bg-peligro-suave text-peligro">{error}</p>
       )}
 
-      {/* Catastro viejo: el SRI publica cada mes y nuestra copia no se actualiza sola */}
+      {automatico && (
+        <div className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 bg-superficie border border-borde">
+          <div className="min-w-0 flex-1 basis-64">
+            <h3 className="text-sm font-semibold text-texto">
+              Actualización automática{automatico.activo ? "" : " (apagada)"}
+            </h3>
+            <p className="text-xs text-sutil mt-0.5">
+              {!automatico.activo
+                ? "Kipu no está revisando si el SRI publicó versiones nuevas. Se enciende en el servidor con CATASTRO_AUTOMATICO=true."
+                : automatico.pedida
+                  ? "Revisión pedida. Empieza en menos de un minuto o, si se está importando una provincia, al terminarla."
+                  : automatico.ultima_revision
+                    ? <>
+                        Última revisión: {fecha(automatico.ultima_revision.revisado_en)}{" · "}
+                        {automatico.ultima_revision.nuevas.length > 0
+                          ? `versiones nuevas: ${automatico.ultima_revision.nuevas.join(", ")}.`
+                          : "no había versiones nuevas."}
+                      </>
+                    : "Todavía no se ha hecho ninguna revisión. Se hace cada día desde las 5 de la mañana."}
+            </p>
+            {automatico.activo && !automatico.pedida && !!automatico.ultima_revision?.sin_respuesta.length && (
+              <p className="text-xs text-alerta-texto mt-1">
+                El SRI no respondió por: {automatico.ultima_revision.sin_respuesta.join(", ")}. Mañana se intenta otra vez.
+              </p>
+            )}
+          </div>
+          {automatico.activo && (
+            <button
+              type="button"
+              onClick={revisarAhora}
+              disabled={pidiendo || automatico.pedida}
+              className="px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 text-texto border border-borde hover:bg-[color-mix(in_srgb,var(--kipu-text)_6%,transparent)]"
+            >
+              {pidiendo || automatico.pedida
+                ? <Loader2 size={14} className="animate-spin" /> : <RotateCw size={14} />}
+              Revisar ahora
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Catastro viejo: el SRI publica cada mes y nuestra copia envejece si no llega lo nuevo */}
       {viejas.length > 0 && (
         <div className="flex items-start gap-3 rounded-xl px-4 py-3 bg-alerta/10 border border-alerta/20">
           <AlertTriangle size={16} className="shrink-0 mt-0.5 text-alerta" aria-hidden />
@@ -273,8 +354,10 @@ export default function AdminCatastroPage() {
               {viejas.length === 1 ? `${viejas[0].provincia} tiene` : `${viejas.length} provincias tienen`} datos
               de hace más de {diasViejo} días.
             </strong>{" "}
-            Descarga el CSV nuevo de los datos abiertos del SRI y súbelo aquí: mientras tanto, lo que Kipu sugiere
-            (nombres, RIMPE, establecimientos) puede no estar al día.
+            {automatico?.activo
+              ? "Kipu importará la versión nueva cuando el SRI la publique:"
+              : "Descarga el CSV nuevo de los datos abiertos del SRI y súbelo aquí:"}{" "}
+            mientras tanto, lo que Kipu sugiere (nombres, RIMPE, establecimientos) puede no estar al día.
           </p>
         </div>
       )}
@@ -365,6 +448,7 @@ export default function AdminCatastroPage() {
                     </p>
                     <p className="text-xs text-sutil">
                       {imp.archivo} · {megas(imp.tamano_bytes)} · #{imp.id} · {fecha(imp.creado_en)}
+                      {imp.publicado_sri && ` · automática, publicada por el SRI el ${fecha(imp.publicado_sri)}`}
                     </p>
                   </div>
                   <span className="text-[11px] font-semibold flex items-center gap-1" style={{ color: e.color }}>
@@ -431,7 +515,7 @@ export default function AdminCatastroPage() {
                 {(imp.estado === "error" || imp.estado === "pendiente" ||
                   (imp.estado === "subiendo" && !subiendo)) && (
                   <div className="flex gap-2 pt-1 border-t border-borde">
-                    {imp.estado === "error" && imp.archivo_en_r2 && (
+                    {imp.estado === "error" && (imp.archivo_en_r2 || imp.publicado_sri) && (
                       <button
                         type="button"
                         onClick={() => accion(imp, "reintentar")}
