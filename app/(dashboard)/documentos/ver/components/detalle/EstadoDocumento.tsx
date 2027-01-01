@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, RefreshCw, RotateCcw, ShieldCheck, ChevronDown, ChevronUp, Share2, FileText,
-  MoreVertical, Copy, ExternalLink, Clock, Truck,
+  MoreVertical, Copy, ExternalLink, Clock,
 } from "lucide-react";
 import api from "@/lib/api";
 import { abrirExterno } from "@/lib/nativo";
@@ -15,7 +15,7 @@ import { InsigniaSri, InsigniaEstado } from "@/components/ui/InsigniaEstado";
 import { FACTURA_EN_ESPERA, type FacturaBase, MOTIVO_LABEL, formatearFechaHora, noSeEnvio } from "./utils";
 import { tipoComprobante } from "@/lib/estados";
 import { useAccionesArchivo } from "./AccionesArchivo";
-import { useAccionGuia, useAccionesRelacionadas } from "./ComprobantesRelacionados";
+import { useAccionesRelacionadas } from "./ComprobantesRelacionados";
 import { detalleError } from "@/lib/errores";
 import { dosDecimales } from "@/lib/dinero";
 import { useCopiar } from "@/lib/useCopiar";
@@ -70,7 +70,7 @@ type Menu = "pdf" | "compartir" | "mas" | null;
 /**
  * Tarjeta de arriba del comprobante: tipo, número, con quién, el monto en grande
  * y el estado en el SRI. Debajo, lo que más se hace (Compartir, PDF, o Consultar
- * y Reintentar si está en proceso) y el resto en el menú ⋮.
+ * y Reintentar si está en proceso) y el resto en «Más opciones».
  */
 export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, enPanel = false }: {
   factura: FacturaBase; onRecargar: () => void; consumidorFinal: boolean; enPanel?: boolean;
@@ -84,7 +84,6 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
 
   const archivo      = useAccionesArchivo(factura);
   const relacionadas = useAccionesRelacionadas(factura, consumidorFinal);
-  const guia         = useAccionGuia(factura);
 
   const ejecutar = async (tipo: "consultar" | "reintentar") => {
     setAccion(tipo);
@@ -127,10 +126,11 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
   const consultable = !sinAcciones && CONSULTABLES.includes(factura.estado_sri);
   const reintentable = !sinAcciones && REINTENTABLES.includes(factura.estado_sri);
 
-  // ⋮: lo que no está a la vista. Consultar/Reintentar ya son botones si aplican.
+  // «Más opciones»: lo que no está a la vista, primero lo que se emite desde este
+  // comprobante. Consultar/Reintentar ya son botones si aplican.
   const mas: Accion[] = [
-    ...(archivo.xml ? [archivo.xml] : []),
     ...relacionadas,
+    ...(archivo.xml ? [archivo.xml] : []),
     ...(EN_CAMINO.includes(factura.estado_sri)
       ? [{ etiqueta: "Actualizar", descripcion: "Ver si ya cambió el estado", icono: RefreshCw, onClick: onRecargar }] : []),
     ...(factura.clave_acceso
@@ -150,6 +150,16 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
     compartir: { titulo: "Compartir con tu cliente", descripcion: "Un enlace donde ve y descarga el comprobante", acciones: archivo.compartir },
     mas:       { titulo: `${tipoComprobante(factura.tipo_doc).etiqueta} ${factura.numero_doc}`, descripcion: undefined, acciones: mas },
   } as const;
+
+  // Qué se puede emitir desde aquí, dicho junto al botón para que no quede escondido
+  const ofrece  = (que: string) => relacionadas.some(a => !a.deshabilitada && a.etiqueta.includes(que));
+  const emitir  = [
+    ofrece("guía") && "la guía de remisión",
+    ofrece("nota de crédito") && "notas de crédito",
+    ofrece("nota de débito") && "notas de débito",
+    ofrece("retención") && "la retención",
+  ].filter(Boolean) as string[];
+  const pista = new Intl.ListFormat("es", { type: "conjunction" }).format(emitir);
 
   const nombre = contraparte(factura);
 
@@ -191,7 +201,7 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
         </p>
       )}
 
-      {/* Lo que más se hace; el resto en ⋮ */}
+      {/* Lo que más se hace; el resto en «Más opciones» */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {archivo.puedeCompartir && (
           <Boton onClick={() => setMenu("compartir")} cargando={archivo.preparando === "compartir"}
@@ -203,12 +213,6 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
           <Boton variante="secundario" onClick={() => setMenu("pdf")} cargando={archivo.preparando === "pdf"}
                  icono={archivo.esProvisional ? <Clock size={16} /> : <FileText size={16} />} className="flex-1 sm:flex-none">
             {archivo.esProvisional ? "PDF provisional" : "PDF"}
-          </Boton>
-        )}
-        {guia && !guia.sinPlan && (
-          <Boton variante="secundario" onClick={guia.generar} icono={<Truck size={16} />}
-                 title="Guía de remisión para trasladar la mercadería de esta factura" className="flex-1 sm:flex-none">
-            Generar guía
           </Boton>
         )}
         {consultable && (
@@ -226,10 +230,13 @@ export default function EstadoDocumento({ factura, onRecargar, consumidorFinal, 
           </Boton>
         )}
         {mas.length > 0 && (
-          <BotonIcono etiqueta="Más acciones" icono={<MoreVertical size={20} />} variante="secundario"
-                      onClick={() => setMenu("mas")} disabled={archivo.preparando === "xml"} />
+          <Boton variante="secundario" onClick={() => setMenu("mas")} disabled={archivo.preparando === "xml"}
+                 icono={<MoreVertical size={16} />} className="flex-1 sm:flex-none">
+            Más opciones
+          </Boton>
         )}
       </div>
+      {pista && <p className="mt-2 text-xs text-sutil">En <b className="font-medium">Más opciones</b> emites {pista} de este comprobante.</p>}
 
       {/* Detalle técnico (para soporte) */}
       {factura.ultimo_error_tecnico && consultable && (
