@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Copy, FileMinus, FilePlus, Info, Lock, Receipt } from "lucide-react";
+import { Copy, FileMinus, FilePlus, Info, Lock, Receipt, Truck } from "lucide-react";
 import { FACTURA_EN_ESPERA, type FacturaBase } from "./utils";
 import { tipoIvaDesdeXml } from "@/lib/iva";
 import { dejarParaFactura } from "@/lib/prefill";
@@ -20,11 +20,10 @@ const NO_CONSUMIDOR_FINAL = "No se permite con Consumidor Final";
 
 /**
  * «Generar guía» de una factura autorizada o en espera del SRI (también a Consumidor
- * Final: la guía pide los datos reales de quien recibe), o null si no aplica. Con el plan que la incluye es
- * un botón a la vista (EstadoDocumento); sin él, va con candado en el menú ⋮ y en la
- * app no aparece.
+ * Final: la guía pide los datos reales de quien recibe), o null si no aplica. Sin el
+ * plan que la incluye va con candado, y en la app no aparece.
  */
-export function useAccionGuia(factura: FacturaBase): { sinPlan: boolean; generar: () => void } | null {
+function useAccionGuia(factura: FacturaBase): { sinPlan: boolean; generar: () => void } | null {
   const router  = useRouter();
   const empresa = useAuthStore((s) => s.empresa);
   if (factura.tipo_doc !== "FAC" || !["AUTORIZADO", ...FACTURA_EN_ESPERA].includes(factura.estado_sri)) return null;
@@ -34,18 +33,24 @@ export function useAccionGuia(factura: FacturaBase): { sinPlan: boolean; generar
 }
 
 /**
- * Emitir NC, ND o RET (y la guía, si el plan no la incluye) a partir de este comprobante, o crear uno nuevo copiándolo.
- * Son acciones del menú ⋮ de la tarjeta de arriba (EstadoDocumento).
+ * Emitir la guía, NC, ND o RET a partir de este comprobante, o crear uno nuevo copiándolo.
+ * Son acciones de «Más opciones» en la tarjeta de arriba (EstadoDocumento).
  */
 export function useAccionesRelacionadas(factura: FacturaBase, consumidorFinal: boolean): Accion[] {
   const router  = useRouter();
   const empresa = useAuthStore((s) => s.empresa);
   const guia    = useAccionGuia(factura);
-  if (factura.estado_sri !== "AUTORIZADO") return [];
+  const acciones: Accion[] = [];
+
+  // También mientras la factura espera al SRI: el camión no tiene que esperar
+  if (guia && !guia.sinPlan) {
+    acciones.push({ etiqueta: "Generar guía de remisión", icono: Truck,
+                    descripcion: "Para trasladar la mercadería de esta factura", onClick: guia.generar });
+  }
+  if (factura.estado_sri !== "AUTORIZADO") return acciones;
 
   const verRet     = aplicaALaEmpresa(RET, empresa) && !rutaFueraDelPlan(RET.href, empresa);
   const retSinPlan = bloqueadoPorPlan(RET, empresa);
-  const acciones: Accion[] = [];
 
   if (guia?.sinPlan) {
     acciones.push({ etiqueta: "Generar guía de remisión", icono: Lock, descripcion: "Disponible en Kipu Pro", onClick: guia.generar });
